@@ -110,6 +110,46 @@ jobs:
           curl -fsS "http://localhost:8080/orders/$id" \
             | jq -e '.customer == "Maria Silva" and .amount == 199.90 and (.history | length) >= 1'
           curl -fsS http://localhost:8080/orders | jq -e --arg id "$id" 'any(.[]; .id == $id)'
+      # Two workers from here on, so every check below also covers them working together.
+      - name: Run a second worker
+        run: docker compose up -d --no-recreate --wait --wait-timeout 120 --scale worker=2 worker
+      - name: Process orders until completion
+        run: |
+          create() {
+            curl -fsS http://localhost:8080/orders \
+              -H 'Content-Type: application/json' \
+              -d '{"customer":"Maria Silva","product":"Teclado","amount":199.90}' | jq -er '.id'
+          }
+          wait_completed() {
+            for _ in $(seq 60); do
+              order="$(curl -fsS "http://localhost:8080/orders/$1")"
+              if jq -e '.status == "Completed"' <<< "$order" > /dev/null; then
+                # One entry per status, whatever happened on the way.
+                jq -e '[.history[].status] == ["Pending", "Processing", "Completed"]' <<< "$order"
+                return
+              fi
+              sleep 1
+            done
+            echo "Order $1 was not completed: $order"
+            return 1
+          }
+
+          echo "With every service up"
+          ids="$(for _ in 1 2 3 4 5; do create; done)"
+          for id in $ids; do wait_completed "$id"; done
+
+          echo "With the broker down while the order is created"
+          docker compose stop rabbitmq
+          id="$(create)"
+          curl -fsS "http://localhost:8080/orders/$id" | jq -e '.status == "Pending"'
+          docker compose start rabbitmq
+          wait_completed "$id"
+
+          echo "With a worker killed while it processes"
+          ids="$(for _ in 1 2 3 4 5 6; do create; done)"
+          sleep 3
+          docker kill "$(docker compose ps -q worker | head -n 1)"
+          for id in $ids; do wait_completed "$id"; done
       - name: Show the state and the logs
         if: failure()
         run: |
