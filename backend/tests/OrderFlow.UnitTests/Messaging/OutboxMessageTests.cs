@@ -38,6 +38,17 @@ public sealed class OutboxMessageTests
     }
 
     [Fact]
+    public void New_message_is_pending_and_free_to_be_claimed()
+    {
+        var message = OutboxMessage.From(Event);
+
+        message.PublishedAt.Should().BeNull();
+        message.ClaimId.Should().BeNull();
+        message.LockedUntil.Should().BeNull();
+        message.PublishAttempts.Should().Be(0);
+    }
+
+    [Fact]
     public void Same_event_always_produces_the_same_message() =>
         OutboxMessage.From(Event).Should().BeEquivalentTo(OutboxMessage.From(Event));
 

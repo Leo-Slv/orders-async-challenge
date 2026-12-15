@@ -28,6 +28,18 @@ public sealed class OutboxMessage
     /// <summary>Always in UTC, the only offset Npgsql accepts for timestamptz.</summary>
     public DateTimeOffset OccurredAt { get; private init; }
 
+    /// <summary>When the broker confirmed the message. Null while it waits for publication.</summary>
+    public DateTimeOffset? PublishedAt { get; private set; }
+
+    /// <summary>The claim that currently holds the message, if any.</summary>
+    public Guid? ClaimId { get; private set; }
+
+    /// <summary>The message cannot be claimed before this instant: the end of a lease or of a pause.</summary>
+    public DateTimeOffset? LockedUntil { get; private set; }
+
+    /// <summary>How many times the message was claimed for publication, including the current claim.</summary>
+    public int PublishAttempts { get; private set; }
+
     public static OutboxMessage From(IntegrationEvent integrationEvent) => new(
         integrationEvent.MessageId,
         integrationEvent.CorrelationId,
