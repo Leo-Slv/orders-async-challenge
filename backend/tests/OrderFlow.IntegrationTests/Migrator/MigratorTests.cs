@@ -33,7 +33,8 @@ public sealed class MigratorTests
         var applied = await context.Database.GetAppliedMigrationsAsync(Cancellation);
         applied.Should().SatisfyRespectively(
             migration => migration.Should().EndWith("_CreateOrdersSchema"),
-            migration => migration.Should().EndWith("_AddOrders"));
+            migration => migration.Should().EndWith("_AddOrders"),
+            migration => migration.Should().EndWith("_AddMessageDelivery"));
     }
 
     [Fact]
