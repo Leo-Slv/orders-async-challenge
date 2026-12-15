@@ -169,6 +169,8 @@ de extensão próprio da Api, em
 messaging-engineer. O Program.cs da Api apenas chama essa extensão.
 
 Utilize uma fila independente para notificações da API.
+Uma notificação que falha ou expira é descartada, sem retry, fila de
+falhas ou inbox: o estado está no banco (ADR 0011).
 Notifique somente mudanças persistidas, incluindo OrderId e Version.
 Não acesse o hub a partir do Worker ou dos use cases.
 

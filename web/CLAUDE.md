@@ -103,6 +103,8 @@ Não crie uma conexão por linha da tabela ou por componente de status.
 - Não aplique eventos antigos sobre versões mais recentes do pedido.
 - Durante indisponibilidade do SignalR, habilite polling via TanStack Query.
 - Após reconexão, atualize os dados e desabilite o polling de fallback.
+- Com a conexão ativa, mantenha só a conferência lenta definida na spec
+  (ADR 0011), pois a conexão não prova que os avisos estão chegando.
 - O intervalo de polling deve ser definido na spec e centralizado.
 - Nunca simule transições com timers locais.
 - A API permanece a fonte de verdade mesmo após receber notificações.

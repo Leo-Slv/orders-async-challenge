@@ -99,7 +99,14 @@ jobs:
             echo "GET $url"
             curl -fsSL -o /dev/null "$url"
           done
-          curl -fsS http://localhost:8080/health/ready | jq -e '.status == "Healthy"'
+          # The container is healthy even while the API still connects to the broker.
+          for _ in $(seq 30); do
+            ready="$(curl -fsS http://localhost:8080/health/ready)"
+            echo "$ready"
+            if jq -e '.status == "Healthy"' <<< "$ready" > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Create an order and read it back
         run: |
           created="$(curl -fsS http://localhost:8080/orders \

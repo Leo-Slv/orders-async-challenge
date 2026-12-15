@@ -4,8 +4,8 @@ Sistema de pedidos com processamento assíncrono: a API registra o pedido, um
 worker o processa via RabbitMQ e a tela acompanha o status.
 
 > Em construção. O fluxo completo funciona no navegador: criar, listar e detalhar
-> pedidos e acompanhar o status até Finalizado, com consultas periódicas. A
-> notificação em tempo real, o tracing e o assistente de IA ainda não existem.
+> pedidos e acompanhar o status em tempo real até Finalizado. O tracing e o
+> assistente de IA ainda não existem.
 
 ## Como rodar
 
@@ -42,13 +42,23 @@ chamar a API a partir da origem definida em `WEB_ORIGIN`.
 - **Detalhe** (`/orders/{id}`): dados do pedido e linha do tempo, com o horário
   de cada status.
 
-As telas consultam a API a cada 2 segundos enquanto houver pedido em andamento. Sem
-nenhum, a lista passa a consultar a cada 10 segundos, e o detalhe de um pedido
-finalizado para de consultar. Mudanças de status são destacadas e anunciadas a
-leitores de tela. Se a API cair, os últimos dados continuam visíveis, com um aviso,
-e a tela se recupera sozinha.
+Quando um status muda, a API avisa as telas por SignalR, e elas releem os dados. Um
+indicador mostra o modo em uso:
+
+| Modo | Como a tela se atualiza |
+| --- | --- |
+| Tempo real | a cada aviso, com uma conferência a cada 30 segundos |
+| Tempo real indisponível | consulta a cada 2 segundos com pedido em andamento, ou a cada 10 sem nenhum |
+
+A tela tenta reconectar sozinha e, ao conseguir, volta ao tempo real. O detalhe de um
+pedido finalizado não é mais consultado. Mudanças de status são destacadas e anunciadas
+a leitores de tela. Se a API cair, os últimos dados continuam visíveis, com um aviso.
 
 Limitações conhecidas:
+
+- Com o RabbitMQ fora, a conexão com a tela continua ativa, mas os avisos não chegam.
+  Uma mudança pode então levar cerca de 30 segundos para aparecer.
+- Os avisos supõem uma única instância da API.
 
 - A lista não tem paginação. Com 1.000 pedidos, ela aparece em menos de 1 segundo em
   um computador comum, mas a rolagem pode engasgar em aparelhos lentos enquanto
@@ -61,8 +71,8 @@ Limitações conhecidas:
 ### Saúde dos serviços
 
 - `GET /health/live`: o processo da API está no ar.
-- `GET /health/ready`: estado do PostgreSQL e do RabbitMQ. Sem o banco,
-  responde 503; sem o broker, 200 com `Degraded`.
+- `GET /health/ready`: estado do PostgreSQL, do RabbitMQ e do consumidor de avisos.
+  Sem o banco, responde 503; sem o broker ou o consumidor, 200 com `Degraded`.
 - `docker compose ps` mostra a saúde de todos os serviços. `migrate` aplica as
   migrations e encerra; `docker compose ps -a` mostra seu código de saída.
 
@@ -106,6 +116,8 @@ Erros usam ProblemDetails com um `code` estável, como `validation_error` ou
 - **Front-end aberto, mas sem conectar à API:** confira se o endereço no
   navegador é igual a `WEB_ORIGIN`. Ao mudar `WEB_PORT`, ajuste também
   `WEB_ORIGIN`.
+- **"Tempo real indisponível" com a API no ar:** a rede ou um proxy pode estar
+  bloqueando WebSocket. A tela continua se atualizando por consultas.
 - **Senha alterada no `.env` sem efeito:** PostgreSQL, RabbitMQ e pgAdmin só
   leem as credenciais ao criar seus volumes. `docker compose down -v` recria os
   volumes e **apaga todos os dados** da stack.
@@ -114,12 +126,15 @@ Erros usam ProblemDetails com um `code` estável, como `validation_error` ou
 
 ```mermaid
 flowchart LR
-    browser[Navegador<br/>telas do Next.js] -->|cria pedidos e consulta<br/>periodicamente| api[Api]
+    browser[Navegador<br/>telas do Next.js] -->|cria e consulta pedidos| api[Api]
+    api -.->|aviso de mudança<br/>SignalR| browser
     api -->|pedido, histórico e outbox<br/>em uma transação| db[(PostgreSQL)]
     db -->|mensagens pendentes| relay[Relay]
     relay -->|OrderCreated| queue[[Fila de pedidos]]
+    relay -->|OrderStatusChanged| notifications[[Fila de avisos]]
+    notifications --> api
     queue --> consumer[Consumidor]
-    consumer -->|Processando, 5 s, Finalizado| db
+    consumer -->|Processando, 5 s, Finalizado<br/>e eventos na outbox| db
     consumer -.->|falha temporária| retry[[Filas de retry]]
     retry -.->|após o intervalo| queue
     consumer -.->|falha definitiva| failed[[Fila de falhas]]
@@ -131,6 +146,7 @@ flowchart LR
         queue
         retry
         failed
+        notifications
     end
 ```
 
@@ -142,6 +158,8 @@ flowchart LR
    confirma.
 3. O consumidor grava `Processing`, espera 5 segundos sem transação aberta e
    grava `Completed` junto com a conclusão da mensagem. Só então a reconhece.
+4. Cada mudança de status grava também um evento na outbox. O relay o publica, a API o
+   consome e avisa as telas, que releem o pedido por HTTP.
 
 | Situação | O que acontece |
 | --- | --- |
@@ -179,6 +197,7 @@ a move é o próprio broker, e o motivo aparece em `x-last-death-reason` como
 | [0008](docs/adr/0008-topologia-retry-e-relay.md) | Topologia de filas, retry e coordenação do relay |
 | [0009](docs/adr/0009-cors-com-origem-unica.md) | Acesso do navegador à API com CORS de origem única |
 | [0010](docs/adr/0010-base-do-front-end.md) | Base do front-end |
+| [0011](docs/adr/0011-entrega-das-mudancas-de-status-ao-navegador.md) | Entrega das mudanças de status ao navegador |
 
 ### Front-end
 
@@ -186,6 +205,7 @@ a move é o próprio broker, e o motivo aparece em `x-last-death-reason` como
 | --- | --- |
 | Next.js e TypeScript | rotas, build e imagem de produção prontos, com tipos em todo o código |
 | TanStack Query | cache, cancelamento e polling sem código próprio para isso |
+| SignalR (`@microsoft/signalr`) | tempo real integrado ao ASP.NET Core; só notifica, e o polling é o fallback |
 | React Hook Form e Zod | erros por campo, e as respostas da API também são validadas |
 | Tailwind CSS e shadcn/ui | componentes acessíveis, com o código no repositório |
 | Vitest e Testing Library | testes rápidos de regras e componentes |
