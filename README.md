@@ -3,9 +3,9 @@
 Sistema de pedidos com processamento assíncrono: a API registra o pedido, um
 worker o processa via RabbitMQ e a tela acompanha o status em tempo real.
 
-> Em construção. A API já cria, lista e detalha pedidos. O processamento pelo
-> worker e as telas ainda não existem: por enquanto, todo pedido permanece em
-> `Pending` (Pendente). As demais seções são preenchidas a cada fase.
+> Em construção. A API cria, lista e detalha pedidos, e o worker os processa até
+> `Completed` (Finalizado). As telas e a notificação em tempo real ainda não
+> existem. As demais seções são preenchidas a cada fase.
 
 ## Como rodar
 
@@ -83,8 +83,58 @@ Erros usam ProblemDetails com um `code` estável, como `validation_error` ou
 
 ## Arquitetura
 
-_A preencher: diagrama do fluxo pedido -> outbox -> RabbitMQ -> worker ->
-evento de status -> SignalR -> navegador._
+```mermaid
+flowchart LR
+    client[Cliente HTTP] -->|POST /orders| api[Api]
+    api -->|pedido, histórico e outbox<br/>em uma transação| db[(PostgreSQL)]
+    db -->|mensagens pendentes| relay[Relay]
+    relay -->|OrderCreated| queue[[Fila de pedidos]]
+    queue --> consumer[Consumidor]
+    consumer -->|Processando, 5 s, Finalizado| db
+    consumer -.->|falha temporária| retry[[Filas de retry]]
+    retry -.->|após o intervalo| queue
+    consumer -.->|falha definitiva| failed[[Fila de falhas]]
+    subgraph worker [Worker]
+        relay
+        consumer
+    end
+    subgraph rabbit [RabbitMQ]
+        queue
+        retry
+        failed
+    end
+```
+
+### Processamento de um pedido
+
+1. A API grava o pedido, o histórico inicial e a mensagem `OrderCreated` na
+   outbox, em uma única transação. Ela não depende do RabbitMQ.
+2. O relay publica a mensagem e só a marca como publicada depois que o broker
+   confirma.
+3. O consumidor grava `Processing`, espera 5 segundos sem transação aberta e
+   grava `Completed` junto com a conclusão da mensagem. Só então a reconhece.
+
+| Situação | O que acontece |
+| --- | --- |
+| Broker fora | os pedidos continuam sendo aceitos e são processados quando ele volta |
+| Mensagem entregue mais de uma vez | a inbox e a versão do pedido impedem efeitos repetidos |
+| Worker cai no meio | o broker entrega a mensagem de novo, e o pedido é retomado de onde parou |
+| Falha temporária | até 5 tentativas, com intervalos de 5 s, 30 s, 2 min e 10 min |
+| Falha definitiva ou tentativas esgotadas | a mensagem vai para a fila de falhas, e o pedido mantém o status |
+
+A entrega é "pelo menos uma vez": mensagens podem se repetir, mas seus efeitos
+não. Para processar com mais de um worker:
+
+```powershell
+docker compose up -d --scale worker=2
+```
+
+Para consultar as falhas, abra a fila `orderflow.order-processing.failed` no
+painel do RabbitMQ e use **Get messages**, mantendo a opção de devolver a
+mensagem à fila. Os headers `orderflow-failure-reason` e `orderflow-attempt`
+informam o motivo e a tentativa. Se a mensagem derrubou o worker 20 vezes, quem
+a move é o próprio broker, e o motivo aparece em `x-last-death-reason` como
+`delivery_limit`. O reprocessamento é manual.
 
 ## Decisões técnicas
 
@@ -97,6 +147,7 @@ evento de status -> SignalR -> navegador._
 | [0005](docs/adr/0005-assistente-de-ia-com-ferramentas-fixas.md) | Assistente de IA com ferramentas fixas |
 | [0006](docs/adr/0006-ambiente-de-execucao-com-docker-compose.md) | Ambiente de execução com Docker Compose |
 | [0007](docs/adr/0007-contrato-http-de-pedidos.md) | Contrato HTTP de pedidos |
+| [0008](docs/adr/0008-topologia-retry-e-relay.md) | Topologia de filas, retry e coordenação do relay |
 
 ## Premissas
 
