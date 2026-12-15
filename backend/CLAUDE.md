@@ -2,7 +2,8 @@
 
 Leia `../CLAUDE.md` e `../docs/challenge.md`.
 As regras globais de negócio, workflow, segurança e Git estão na raiz.
-A decisão de arquitetura está em `../docs/adr/0001-separate-executables-shared-core.md`.
+A decisão de arquitetura está em
+`../docs/adr/0001-executaveis-separados-com-nucleo-compartilhado.md`.
 
 ## Stack e organização
 

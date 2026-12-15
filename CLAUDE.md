@@ -77,7 +77,7 @@ A fundação só está pronta se a stack subir a partir de um clone limpo.
 
 - Conversação, relatórios e instruções dos agentes: português.
 - Código, identificadores, comentários e testes: inglês.
-- Specs, planos de implementação e ADRs: inglês.
+- Specs, planos de implementação e ADRs: português.
 - Interface e README: pt-BR.
 - Commits e PRs (título e descrição): português.
 - Enunciado: preserve o conteúdo e idioma originais.
@@ -177,6 +177,18 @@ dependências e testes.
 
 Mudanças relevantes no plano exigem nova aprovação.
 Não implemente fases futuras antecipadamente.
+
+## ADRs
+
+- Toda decisão que mude arquitetura, contratos entre aplicações,
+  segurança, infraestrutura ou adicione dependência relevante exige um
+  ADR em `docs/adr/`, em português, na mesma branch da mudança.
+- Numeração sequencial (`NNNN-titulo.md`), com as seções Status,
+  Contexto, Decisão, Alternativas e Consequências.
+- O plano de implementação informa se a fase precisa de ADR e qual.
+- ADR aceito não é reescrito: uma nova decisão cria outro ADR que o
+  substitui, e o anterior passa a apontar para ele.
+- quality-reviewer trata ADR ausente como achado impeditivo.
 
 ## Definição de pronto
 

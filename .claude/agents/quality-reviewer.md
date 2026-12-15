@@ -318,6 +318,9 @@ Verifique:
 - Tracing efetivamente correlacionado no Jaeger.
 - GitHub Actions executando as verificações previstas.
 - Specs e ADRs coerentes com a implementação.
+- ADR presente na branch para toda decisão que o exige, conforme a
+  seção "ADRs" do CLAUDE.md da raiz e o plano aprovado.
+- ADR aceito não reescrito: nova decisão em novo ADR que o substitui.
 - Diagramas simples e fiéis à arquitetura, quando presentes.
 
 Compare comandos documentados com scripts e configurações reais.
@@ -503,7 +506,9 @@ Impede aprovação.
 Violação de requisito obrigatório ou garantia essencial,
 como ACK prematuro, inbox concluída indevidamente,
 pedido preso em Processando, duplicação de efeitos,
-retry infinito ou falha confirmada de build essencial.
+retry infinito, falha confirmada de build essencial ou ADR ausente
+para decisão que o exige (arquitetura, contratos entre aplicações,
+segurança, infraestrutura ou dependência relevante).
 
 Impede aprovação.
 
@@ -600,6 +605,7 @@ A aprovação técnica não autoriza commit, push ou merge.
 - [ ] Funcionalidade e contratos avaliados.
 - [ ] Front-end e acessibilidade avaliados.
 - [ ] Infraestrutura e documentação avaliadas.
+- [ ] ADRs exigidos presentes e ADRs aceitos não reescritos.
 - [ ] Build e testes pertinentes executados.
 - [ ] Playwright avaliado quando aplicável.
 - [ ] Limitações de validação registradas.
