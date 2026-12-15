@@ -86,6 +86,7 @@ services:
       target: api
     environment:
       <<: [*postgres-connection, *rabbitmq-connection]
+      Cors__WebOrigin: ${WEB_ORIGIN:?copy .env.example to .env}
     ports:
       - "127.0.0.1:${API_PORT:?copy .env.example to .env}:8080"
     depends_on:

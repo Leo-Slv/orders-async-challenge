@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using OrderFlow.Api.Cors;
 using OrderFlow.Api.Errors;
 using OrderFlow.Api.Health;
 using OrderFlow.Api.Modules.Orders.Presentation;
@@ -17,6 +18,7 @@ builder.Services.AddHealthChecks()
     .AddPostgresHealthCheck()
     // Without the broker the API can still accept and read orders.
     .AddRabbitMqHealthCheck(HealthStatus.Degraded);
+builder.Services.AddWebOriginCors(builder.Configuration);
 builder.Services.AddErrorHandling();
 // The controllers read the first options; the OpenAPI document and UseErrorHandling read the second.
 builder.Services.AddControllers().AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions));
@@ -25,6 +27,8 @@ builder.Services.AddOpenApi(options => options.AddCreateOrderRequest());
 
 var app = builder.Build();
 
+// Before the error handling: without the CORS headers, the browser hides the error from the page.
+app.UseCors();
 app.UseErrorHandling();
 
 app.MapControllers();
