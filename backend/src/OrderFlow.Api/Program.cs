@@ -1,5 +1,9 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using OrderFlow.Api.Errors;
 using OrderFlow.Api.Health;
+using OrderFlow.Api.Modules.Orders.Presentation;
 using OrderFlow.Core.Modules.Messaging;
 using OrderFlow.Core.Modules.Orders;
 using OrderFlow.Core.Shared.Postgres;
@@ -13,10 +17,17 @@ builder.Services.AddHealthChecks()
     .AddPostgresHealthCheck()
     // Without the broker the API can still accept and read orders.
     .AddRabbitMqHealthCheck(HealthStatus.Degraded);
-builder.Services.AddOpenApi();
+builder.Services.AddErrorHandling();
+// The controllers read the first options; the OpenAPI document and UseErrorHandling read the second.
+builder.Services.AddControllers().AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions));
+builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
+builder.Services.AddOpenApi(options => options.AddCreateOrderRequest());
 
 var app = builder.Build();
 
+app.UseErrorHandling();
+
+app.MapControllers();
 app.MapHealthEndpoints();
 app.MapOpenApi();
 // Scalar shows its own commercial tools and hosted services by default, some only on localhost.
@@ -28,3 +39,10 @@ app.MapScalarApiReference(options => options
     .DisableTelemetry());
 
 app.Run();
+
+static void ConfigureJson(JsonSerializerOptions options)
+{
+    // The default also accepts numbers between quotes, and the OpenAPI document would say so.
+    options.NumberHandling = JsonNumberHandling.Strict;
+    options.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));
+}

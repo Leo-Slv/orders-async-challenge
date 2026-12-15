@@ -231,8 +231,9 @@ IA opcional não bloqueia readiness.
   direção das dependências.
 - Golden: contratos e resultados determinísticos relevantes.
 
-Bibliotecas: xUnit, AwesomeAssertions, Verify (golden), NetArchTest
-e Testcontainers.
+Bibliotecas: xUnit, AwesomeAssertions, NetArchTest e Testcontainers.
+Golden tests usam o comparador `Golden`, dos testes de integração; os
+arquivos aprovados só mudam à mão.
 
 Não substitua PostgreSQL ou RabbitMQ por mocks em testes que
 precisam comprovar suas garantias reais.

@@ -3,8 +3,9 @@
 Sistema de pedidos com processamento assíncrono: a API registra o pedido, um
 worker o processa via RabbitMQ e a tela acompanha o status em tempo real.
 
-> Em construção. A fundação está pronta: a stack sobe completa, mas ainda sem
-> funcionalidades de pedidos. As demais seções são preenchidas a cada fase.
+> Em construção. A API já cria, lista e detalha pedidos. O processamento pelo
+> worker e as telas ainda não existem: por enquanto, todo pedido permanece em
+> `Pending` (Pendente). As demais seções são preenchidas a cada fase.
 
 ## Como rodar
 
@@ -39,6 +40,38 @@ As portas são publicadas somente na própria máquina (`127.0.0.1`).
 - `docker compose ps` mostra a saúde de todos os serviços. `migrate` aplica as
   migrations e encerra; `docker compose ps -a` mostra seu código de saída.
 
+### API de pedidos
+
+| Método | Rota | Resultado |
+| --- | --- | --- |
+| POST | `/orders` | cria um pedido |
+| GET | `/orders` | lista todos, do mais recente ao mais antigo, sem paginação |
+| GET | `/orders/{id}` | detalha um pedido, com o histórico de status |
+
+O Scalar permite executar as três rotas pelo navegador. No PowerShell:
+
+```powershell
+$body = @{ customer = 'Maria Silva'; product = 'Teclado'; amount = 199.90 } | ConvertTo-Json
+$order = Invoke-RestMethod -Method Post http://localhost:8080/orders -ContentType 'application/json' -Body $body
+Invoke-RestMethod "http://localhost:8080/orders/$($order.id)"
+```
+
+O JSON usa nomes em inglês; a interface os exibirá em português:
+
+| Enunciado | JSON |
+| --- | --- |
+| id | `id` |
+| cliente | `customer` |
+| produto | `product` |
+| valor | `amount` |
+| status | `status` |
+| data_criacao | `createdAt` |
+| Pendente, Processando, Finalizado | `Pending`, `Processing`, `Completed` |
+
+Erros usam ProblemDetails com um `code` estável, como `validation_error` ou
+`order_not_found`. O contrato completo está na
+[spec](docs/specs/backend/orders-core.md).
+
 ### Problemas comuns
 
 - **Porta em uso:** altere a porta no `.env`. Ao mudar `API_PORT`, ajuste também
@@ -63,6 +96,7 @@ evento de status -> SignalR -> navegador._
 | [0004](docs/adr/0004-signalr-com-fallback-por-polling.md) | SignalR com fallback por polling |
 | [0005](docs/adr/0005-assistente-de-ia-com-ferramentas-fixas.md) | Assistente de IA com ferramentas fixas |
 | [0006](docs/adr/0006-ambiente-de-execucao-com-docker-compose.md) | Ambiente de execução com Docker Compose |
+| [0007](docs/adr/0007-contrato-http-de-pedidos.md) | Contrato HTTP de pedidos |
 
 ## Premissas
 

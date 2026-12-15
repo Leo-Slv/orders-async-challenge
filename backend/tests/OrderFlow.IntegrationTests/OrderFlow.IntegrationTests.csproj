@@ -29,6 +29,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Orders/Goldens/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The migrator runs from its own output: this one lacks the assemblies that ASP.NET Core provides. -->
     <AssemblyMetadata Include="MigratorPath" Value="$(MSBuildThisFileDirectory)..\..\src\OrderFlow.Migrator\bin\$(Configuration)\$(TargetFramework)\OrderFlow.Migrator.dll" />
   </ItemGroup>

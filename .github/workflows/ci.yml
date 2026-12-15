@@ -100,6 +100,16 @@ jobs:
             curl -fsSL -o /dev/null "$url"
           done
           curl -fsS http://localhost:8080/health/ready | jq -e '.status == "Healthy"'
+      - name: Create an order and read it back
+        run: |
+          created="$(curl -fsS http://localhost:8080/orders \
+            -H 'Content-Type: application/json' \
+            -d '{"customer":"Maria Silva","product":"Teclado","amount":199.90}')"
+          echo "$created"
+          id="$(jq -er '.id' <<< "$created")"
+          curl -fsS "http://localhost:8080/orders/$id" \
+            | jq -e '.customer == "Maria Silva" and .amount == 199.90 and (.history | length) >= 1'
+          curl -fsS http://localhost:8080/orders | jq -e --arg id "$id" 'any(.[]; .id == $id)'
       - name: Show the state and the logs
         if: failure()
         run: |

@@ -1,0 +1,9 @@
+{
+  "id": "0193c8f2-7a1e-7c3b-9d54-000000000001",
+  "customer": "Maria Silva",
+  "product": "Teclado",
+  "amount": 199.90,
+  "status": "Pending",
+  "createdAt": "2026-12-15T13:45:30.123456Z",
+  "version": 1
+}
