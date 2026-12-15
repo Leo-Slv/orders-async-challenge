@@ -16,6 +16,8 @@ import { useStatusChanges } from '../hooks/use-status-changes';
 import { formatCurrency, formatDateTimeWithSeconds } from '../lib/format';
 import { isOrderNotFound } from '../lib/polling';
 import type { OrderDetails } from '../model/order';
+import type { RealtimeStatus } from '../realtime/connection';
+import { useRealtimeStatus } from '../realtime/realtime-provider';
 import { StatusAnnouncer } from './status-announcer';
 import { StatusBadge } from './status-badge';
 import { StatusTimeline } from './status-timeline';
@@ -23,6 +25,7 @@ import { SyncIndicator, type SyncState } from './sync-indicator';
 
 export function OrderView({ id }: { id: string }) {
   const query = useOrder(id);
+  const realtime = useRealtimeStatus();
   const order = query.data;
   const heading = useRef<HTMLHeadingElement>(null);
   const failure = useLoadFailure(query, heading);
@@ -76,7 +79,7 @@ export function OrderView({ id }: { id: string }) {
       ) : (
         <>
           <SyncIndicator
-            state={syncStateOf(order, query.isError)}
+            state={syncStateOf(order, query.isError, realtime)}
             updatedAt={query.dataUpdatedAt}
           />
           <div className="grid items-start gap-4 md:grid-cols-2">
@@ -92,12 +95,16 @@ export function OrderView({ id }: { id: string }) {
   );
 }
 
-function syncStateOf(order: OrderDetails, failed: boolean): SyncState {
+function syncStateOf(
+  order: OrderDetails,
+  failed: boolean,
+  realtime: RealtimeStatus,
+): SyncState {
   if (failed) {
     return 'failed';
   }
 
-  return order.status === 'Completed' ? 'finished' : 'active';
+  return order.status === 'Completed' ? 'finished' : realtime;
 }
 
 function OrderAttributes({ order }: { order: OrderDetails }) {

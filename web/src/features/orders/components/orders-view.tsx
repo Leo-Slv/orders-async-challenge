@@ -15,6 +15,7 @@ import { useOrders } from '../hooks/use-orders';
 import { useStatusChanges } from '../hooks/use-status-changes';
 import { formatCurrency } from '../lib/format';
 import type { Order } from '../model/order';
+import { useRealtimeStatus } from '../realtime/realtime-provider';
 import { CreateOrderDialog } from './create-order-dialog';
 import { OrdersTable } from './orders-table';
 import { StatusAnnouncer } from './status-announcer';
@@ -24,9 +25,10 @@ const HEADING_ID = 'orders-heading';
 
 export function OrdersView() {
   const query = useOrders();
+  const realtime = useRealtimeStatus();
   const heading = useRef<HTMLHeadingElement>(null);
   const failure = useLoadFailure(query, heading);
-  const { changes, update } = useStatusChanges(query.data);
+  const { changes, changedIds, update } = useStatusChanges(query.data);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [created, setCreated] = useState<Order | null>(null);
   const newOrderButton = useRef<HTMLButtonElement>(null);
@@ -89,7 +91,7 @@ export function OrdersView() {
 
       {query.data && (
         <SyncIndicator
-          state={query.isError ? 'failed' : 'active'}
+          state={query.isError ? 'failed' : realtime}
           updatedAt={query.dataUpdatedAt}
         />
       )}
@@ -117,7 +119,7 @@ export function OrdersView() {
       ) : (
         <OrdersTable
           orders={query.data}
-          changes={changes}
+          changedIds={changedIds}
           labelledBy={HEADING_ID}
         />
       )}
