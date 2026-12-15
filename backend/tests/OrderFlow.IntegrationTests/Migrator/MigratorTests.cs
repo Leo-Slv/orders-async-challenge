@@ -31,7 +31,9 @@ public sealed class MigratorTests
 
         await using var context = CreateContext(postgres.GetConnectionString());
         var applied = await context.Database.GetAppliedMigrationsAsync(Cancellation);
-        applied.Should().ContainSingle().Which.Should().EndWith("_CreateOrdersSchema");
+        applied.Should().SatisfyRespectively(
+            migration => migration.Should().EndWith("_CreateOrdersSchema"),
+            migration => migration.Should().EndWith("_AddOrders"));
     }
 
     [Fact]

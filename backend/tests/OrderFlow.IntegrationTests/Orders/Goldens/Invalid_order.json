@@ -1,0 +1,16 @@
+{
+  "title": "Dados inválidos.",
+  "status": 400,
+  "code": "validation_error",
+  "errors": {
+    "customer": [
+      "O cliente não pode ficar em branco."
+    ],
+    "product": [
+      "Informe o produto como texto."
+    ],
+    "amount": [
+      "O valor deve ser maior que zero."
+    ]
+  }
+}
