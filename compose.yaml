@@ -1,0 +1,174 @@
+name: orderflow
+
+# Connection settings shared by the .NET services. Each one merges only what it uses.
+x-postgres-connection: &postgres-connection
+  # The quotes allow a password with semicolons.
+  # GSS is disabled because the images lack its library and Npgsql would log an error when looking for it.
+  ConnectionStrings__OrderFlow: 'Host=postgres;Port=5432;Database=${POSTGRES_DB:?copy .env.example to .env};Username=${POSTGRES_USER:?copy .env.example to .env};Password="${POSTGRES_PASSWORD:?copy .env.example to .env}";GSS Encryption Mode=Disable'
+x-rabbitmq-connection: &rabbitmq-connection
+  RabbitMq__Host: rabbitmq
+  RabbitMq__Port: "5672"
+  RabbitMq__Username: ${RABBITMQ_DEFAULT_USER:?copy .env.example to .env}
+  RabbitMq__Password: ${RABBITMQ_DEFAULT_PASS:?copy .env.example to .env}
+
+# The ASP.NET Core image has no curl or wget, so bash makes the request.
+# The timeout is above the 5 seconds that the route may take.
+x-aspnet-healthcheck: &aspnet-healthcheck
+  test:
+    - CMD
+    - bash
+    - -c
+    - >-
+      exec 3<>/dev/tcp/127.0.0.1/8080
+      && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+      && head -n 1 <&3 | grep -q ' 200 '
+  interval: 10s
+  timeout: 6s
+  retries: 3
+  start_period: 30s
+
+# The integration tests use the same postgres and rabbitmq images: keep TestImages.cs in step.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?copy .env.example to .env}
+      POSTGRES_USER: ${POSTGRES_USER:?copy .env.example to .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?copy .env.example to .env}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: while creating the database, the image runs a temporary server that only listens
+      # on the local socket, and migrate would start too early.
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  rabbitmq:
+    image: rabbitmq:4.3-management-alpine
+    # The data directory is named after the node, which is named after the host.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?copy .env.example to .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:?copy .env.example to .env}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:?copy .env.example to .env}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Applies the migrations and exits.
+  migrate:
+    build:
+      context: backend
+      target: migrate
+    environment: *postgres-connection
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # The API and the worker do not wait for RabbitMQ: both start without it and connect when it is back.
+  api:
+    build:
+      context: backend
+      target: api
+    environment:
+      <<: [*postgres-connection, *rabbitmq-connection]
+    ports:
+      - "127.0.0.1:${API_PORT:?copy .env.example to .env}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck: *aspnet-healthcheck
+
+  # No published port and no fixed name, so it can run with --scale worker=2.
+  worker:
+    build:
+      context: backend
+      target: worker
+    environment:
+      <<: [*postgres-connection, *rabbitmq-connection]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck: *aspnet-healthcheck
+
+  # Does not wait for the API, so the page stays available when the API is not.
+  web:
+    build:
+      context: web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:${WEB_PORT:?copy .env.example to .env}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  pgadmin:
+    image: dpage/pgadmin4:9.20
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:?copy .env.example to .env}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:?copy .env.example to .env}:80"
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+    configs:
+      - source: pgadmin-servers
+        target: /pgadmin4/servers.json
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/misc/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    # The image declares /tmp as a volume, which would leave an unnamed one behind on every "down".
+    tmpfs: /tmp
+    ports:
+      - "127.0.0.1:${JAEGER_UI_PORT:?copy .env.example to .env}:16686"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:13133/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+configs:
+  # pgAdmin reads it only when its volume is created, and asks for the password on the first connection.
+  pgadmin-servers:
+    content: |
+      {
+        "Servers": {
+          "1": {
+            "Name": "OrderFlow",
+            "Group": "Servers",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "${POSTGRES_DB:?copy .env.example to .env}",
+            "Username": "${POSTGRES_USER:?copy .env.example to .env}",
+            "SSLMode": "prefer"
+          }
+        }
+      }
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  pgadmin-data:
