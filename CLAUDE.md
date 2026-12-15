@@ -67,7 +67,7 @@ A fundação só está pronta se a stack subir a partir de um clone limpo.
 ## Desenvolvimento e verificação
 
 - Build, testes, lint, typecheck e format rodam localmente, com o SDK
-  .NET 10 (fixado em `global.json`) e o Node, usando os comandos de
+  .NET 10 (fixado em `backend/global.json`) e o Node, usando os comandos de
   `backend/CLAUDE.md` e `web/CLAUDE.md`.
 - Testes de integração usam Testcontainers com o Docker do host.
 - O Playwright roda contra a stack Compose em execução.

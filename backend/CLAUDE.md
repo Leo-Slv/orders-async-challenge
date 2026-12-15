@@ -237,14 +237,15 @@ e Testcontainers.
 Não substitua PostgreSQL ou RabbitMQ por mocks em testes que
 precisam comprovar suas garantias reais.
 
-Comandos previstos, a confirmar conforme a solução existente,
-executados a partir de backend/:
+Comandos executados a partir de backend/:
 
 - `dotnet restore OrderFlow.slnx`
 - `dotnet build OrderFlow.slnx`
 - `dotnet test OrderFlow.slnx`
 - `dotnet format OrderFlow.slnx --verify-no-changes`
 
-Migrations: `--project src/OrderFlow.Core` com
-`--startup-project src/OrderFlow.Migrator`, a confirmar após a
-criação dos DbContexts.
+Migrations, após `dotnet tool restore`:
+
+```text
+dotnet ef migrations add <Nome> --project src/OrderFlow.Core --startup-project src/OrderFlow.Migrator --output-dir Modules/<Modulo>/Infrastructure/Persistence/Migrations
+```
