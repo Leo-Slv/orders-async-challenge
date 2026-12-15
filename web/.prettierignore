@@ -4,3 +4,8 @@ next-env.d.ts
 package-lock.json
 # Guidelines maintained by the lead agent.
 CLAUDE.md
+
+# Playwright output
+playwright-report/
+test-results/
+blob-report/

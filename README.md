@@ -1,11 +1,11 @@
 # OrderFlow
 
 Sistema de pedidos com processamento assíncrono: a API registra o pedido, um
-worker o processa via RabbitMQ e a tela acompanha o status em tempo real.
+worker o processa via RabbitMQ e a tela acompanha o status.
 
-> Em construção. A API cria, lista e detalha pedidos, e o worker os processa até
-> `Completed` (Finalizado). As telas e a notificação em tempo real ainda não
-> existem. As demais seções são preenchidas a cada fase.
+> Em construção. O fluxo completo funciona no navegador: criar, listar e detalhar
+> pedidos e acompanhar o status até Finalizado, com consultas periódicas. A
+> notificação em tempo real, o tracing e o assistente de IA ainda não existem.
 
 ## Como rodar
 
@@ -32,6 +32,32 @@ registrado; na primeira conexão, informe a senha `POSTGRES_PASSWORD`.
 
 As portas são publicadas somente na própria máquina (`127.0.0.1`).
 
+Abra o front-end por `localhost`, e não por `127.0.0.1`: o navegador só consegue
+chamar a API a partir da origem definida em `WEB_ORIGIN`.
+
+### Telas
+
+- **Lista** (`/`): todos os pedidos, em uma tabela que se adapta ao celular, e o
+  botão **Novo pedido**.
+- **Detalhe** (`/orders/{id}`): dados do pedido e linha do tempo, com o horário
+  de cada status.
+
+As telas consultam a API a cada 2 segundos enquanto houver pedido em andamento. Sem
+nenhum, a lista passa a consultar a cada 10 segundos, e o detalhe de um pedido
+finalizado para de consultar. Mudanças de status são destacadas e anunciadas a
+leitores de tela. Se a API cair, os últimos dados continuam visíveis, com um aviso,
+e a tela se recupera sozinha.
+
+Limitações conhecidas:
+
+- A lista não tem paginação. Com 1.000 pedidos, ela aparece em menos de 1 segundo em
+  um computador comum, mas a rolagem pode engasgar em aparelhos lentos enquanto
+  centenas deles estiverem em andamento.
+- Os testes no navegador usam o Chromium, também no perfil de celular. O Safari não
+  foi verificado.
+- Um endereço com codificação inválida, como `/orders/%E0%A4%A`, recebe o erro 500
+  padrão do Next.js, e não a tela de pedido não encontrado.
+
 ### Saúde dos serviços
 
 - `GET /health/live`: o processo da API está no ar.
@@ -56,7 +82,7 @@ $order = Invoke-RestMethod -Method Post http://localhost:8080/orders -ContentTyp
 Invoke-RestMethod "http://localhost:8080/orders/$($order.id)"
 ```
 
-O JSON usa nomes em inglês; a interface os exibirá em português:
+O JSON usa nomes em inglês; a interface os exibe em português:
 
 | Enunciado | JSON |
 | --- | --- |
@@ -77,6 +103,9 @@ Erros usam ProblemDetails com um `code` estável, como `validation_error` ou
 - **Porta em uso:** altere a porta no `.env`. Ao mudar `API_PORT`, ajuste também
   `NEXT_PUBLIC_API_URL` e suba com `--build`, pois essa URL é incorporada ao
   front-end durante o build.
+- **Front-end aberto, mas sem conectar à API:** confira se o endereço no
+  navegador é igual a `WEB_ORIGIN`. Ao mudar `WEB_PORT`, ajuste também
+  `WEB_ORIGIN`.
 - **Senha alterada no `.env` sem efeito:** PostgreSQL, RabbitMQ e pgAdmin só
   leem as credenciais ao criar seus volumes. `docker compose down -v` recria os
   volumes e **apaga todos os dados** da stack.
@@ -85,7 +114,7 @@ Erros usam ProblemDetails com um `code` estável, como `validation_error` ou
 
 ```mermaid
 flowchart LR
-    client[Cliente HTTP] -->|POST /orders| api[Api]
+    browser[Navegador<br/>telas do Next.js] -->|cria pedidos e consulta<br/>periodicamente| api[Api]
     api -->|pedido, histórico e outbox<br/>em uma transação| db[(PostgreSQL)]
     db -->|mensagens pendentes| relay[Relay]
     relay -->|OrderCreated| queue[[Fila de pedidos]]
@@ -148,6 +177,19 @@ a move é o próprio broker, e o motivo aparece em `x-last-death-reason` como
 | [0006](docs/adr/0006-ambiente-de-execucao-com-docker-compose.md) | Ambiente de execução com Docker Compose |
 | [0007](docs/adr/0007-contrato-http-de-pedidos.md) | Contrato HTTP de pedidos |
 | [0008](docs/adr/0008-topologia-retry-e-relay.md) | Topologia de filas, retry e coordenação do relay |
+| [0009](docs/adr/0009-cors-com-origem-unica.md) | Acesso do navegador à API com CORS de origem única |
+| [0010](docs/adr/0010-base-do-front-end.md) | Base do front-end |
+
+### Front-end
+
+| Tecnologia | Por quê |
+| --- | --- |
+| Next.js e TypeScript | rotas, build e imagem de produção prontos, com tipos em todo o código |
+| TanStack Query | cache, cancelamento e polling sem código próprio para isso |
+| React Hook Form e Zod | erros por campo, e as respostas da API também são validadas |
+| Tailwind CSS e shadcn/ui | componentes acessíveis, com o código no repositório |
+| Vitest e Testing Library | testes rápidos de regras e componentes |
+| Playwright e axe | fluxo real no navegador, em desktop e celular, e acessibilidade |
 
 ## Premissas
 
@@ -185,6 +227,14 @@ Docker, defina-a em `web/.env.local` (ignorado pelo Git):
 
 ```text
 NEXT_PUBLIC_API_URL=http://localhost:8080
+```
+
+Os testes no navegador usam a stack em execução, criam pedidos nela e não os
+apagam. Na primeira vez, instale o Chromium:
+
+```powershell
+npx playwright install chromium
+npm run test:e2e
 ```
 
 O CI executa essas verificações e também sobe a stack completa.
