@@ -1,0 +1,32 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using OrderFlow.Api;
+
+namespace OrderFlow.IntegrationTests.Api;
+
+/// <summary>The real API host, in the environment the containers use.</summary>
+internal sealed class ApiFactory(
+    int postgresPort,
+    int rabbitMqPort,
+    params (string Name, string Value)[] overrides) : WebApplicationFactory<ApiMarker>
+{
+    public const string Username = "someone";
+    public const string Password = "not-a-secret";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Production");
+        builder.UseSetting(
+            "ConnectionStrings:OrderFlow",
+            $"Host=127.0.0.1;Port={postgresPort};Database=orderflow;Username={Username};Password={Password}");
+        builder.UseSetting("RabbitMq:Host", "127.0.0.1");
+        builder.UseSetting("RabbitMq:Port", rabbitMqPort.ToString());
+        builder.UseSetting("RabbitMq:Username", Username);
+        builder.UseSetting("RabbitMq:Password", Password);
+
+        foreach (var (name, value) in overrides)
+        {
+            builder.UseSetting(name, value);
+        }
+    }
+}

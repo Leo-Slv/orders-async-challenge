@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OrderFlow.Api/OrderFlow.Api.csproj" />
+    <Project Path="src/OrderFlow.Core/OrderFlow.Core.csproj" />
+    <Project Path="src/OrderFlow.Migrator/OrderFlow.Migrator.csproj" />
+    <Project Path="src/OrderFlow.Worker/OrderFlow.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OrderFlow.ArchitectureTests/OrderFlow.ArchitectureTests.csproj" />
+    <Project Path="tests/OrderFlow.IntegrationTests/OrderFlow.IntegrationTests.csproj" />
+    <Project Path="tests/OrderFlow.UnitTests/OrderFlow.UnitTests.csproj" />
+  </Folder>
+</Solution>
