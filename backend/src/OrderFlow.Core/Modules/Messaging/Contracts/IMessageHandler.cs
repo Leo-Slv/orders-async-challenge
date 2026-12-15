@@ -7,9 +7,10 @@ namespace OrderFlow.Core.Modules.Messaging.Contracts;
 public interface IMessageHandler
 {
     /// <summary>
-    /// Returns only after the effects are saved, because the message is then acknowledged. A
-    /// <see cref="PermanentMessageException"/> sends it to the failed queue, and any other exception
-    /// schedules a retry. Cancellation returns it to the queue without counting as a failure.
+    /// Returns only after the effects are saved, because the message is then acknowledged. Cancellation
+    /// returns it to the queue without counting as a failure. In the order processing queue, a
+    /// <see cref="PermanentMessageException"/> sends the message to the failed queue, and any other
+    /// exception schedules a retry. A notification that fails is discarded.
     /// </summary>
     Task HandleAsync(ReceivedMessage message, CancellationToken cancellationToken);
 }

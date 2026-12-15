@@ -37,6 +37,12 @@ public static class MessagingDependencyInjection
     }
 
     /// <summary>
+    /// Consumes the order notifications queue while the host runs. A notification that fails is discarded.
+    /// </summary>
+    public static IServiceCollection AddNotificationConsumer(this IServiceCollection services) =>
+        services.AddBrokerService<NotificationConsumer>();
+
+    /// <summary>
     /// Chooses who handles the messages of a type. There is one instance for all deliveries, so it must
     /// create its own scopes.
     /// </summary>
@@ -57,6 +63,13 @@ public static class MessagingDependencyInjection
     /// <summary>Requires <see cref="AddMessageConsumer"/>.</summary>
     public static IHealthChecksBuilder AddMessageConsumerHealthCheck(this IHealthChecksBuilder builder) =>
         builder.AddCheck<BrokerServiceHealthCheck<MessageConsumer>>("order-consumer", HealthStatus.Unhealthy);
+
+    /// <summary>
+    /// Requires <see cref="AddNotificationConsumer"/>. Without it, only the notifications are lost: the
+    /// browsers also read the orders periodically.
+    /// </summary>
+    public static IHealthChecksBuilder AddNotificationConsumerHealthCheck(this IHealthChecksBuilder builder) =>
+        builder.AddCheck<BrokerServiceHealthCheck<NotificationConsumer>>("order-notifications", HealthStatus.Degraded);
 
     /// <summary>Requires <see cref="AddOutboxRelay"/>.</summary>
     public static IHealthChecksBuilder AddOutboxRelayHealthCheck(this IHealthChecksBuilder builder) =>

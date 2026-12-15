@@ -40,8 +40,9 @@ public sealed class HealthEndpointsTests
         await WaitUntilHealthyAsync(client);
 
         // Frozen: the connection stays open and nothing answers.
+        // The consumer only notices by the lack of heartbeats, so until then it may still say it is healthy.
         await broker.PauseAsync(Cancellation);
-        await AssertBrokerIsDownAsync(client);
+        await AssertBrokerIsDownAsync(client, "Degraded", "Healthy");
 
         await broker.UnpauseAsync(Cancellation);
         await WaitUntilHealthyAsync(client);
@@ -80,7 +81,12 @@ public sealed class HealthEndpointsTests
         using var client = api.CreateClient();
 
         await AssertReadyAsync(
-            client, HttpStatusCode.ServiceUnavailable, "Unhealthy", postgres: "Unhealthy", rabbitMq: "Degraded");
+            client,
+            HttpStatusCode.ServiceUnavailable,
+            "Unhealthy",
+            postgres: "Unhealthy",
+            rabbitMq: "Degraded",
+            notifications: "Degraded");
         await AssertLiveAsync(client);
     }
 
@@ -91,16 +97,26 @@ public sealed class HealthEndpointsTests
         .WithPassword(ApiFactory.Password)
         .Build();
 
-    private static async Task AssertBrokerIsDownAsync(HttpClient client)
+    private static Task AssertBrokerIsDownAsync(HttpClient client) => AssertBrokerIsDownAsync(client, "Degraded");
+
+    /// <param name="client">The client of the API.</param>
+    /// <param name="notifications">The statuses that the consumer of notifications may have.</param>
+    private static async Task AssertBrokerIsDownAsync(HttpClient client, params string[] notifications)
     {
-        await AssertReadyAsync(client, HttpStatusCode.OK, "Degraded", postgres: "Healthy", rabbitMq: "Degraded");
+        await AssertReadyAsync(
+            client, HttpStatusCode.OK, "Degraded", postgres: "Healthy", rabbitMq: "Degraded", notifications);
         await AssertLiveAsync(client);
     }
 
     private static async Task AssertDatabaseIsDownAsync(HttpClient client)
     {
         await AssertReadyAsync(
-            client, HttpStatusCode.ServiceUnavailable, "Unhealthy", postgres: "Unhealthy", rabbitMq: "Healthy");
+            client,
+            HttpStatusCode.ServiceUnavailable,
+            "Unhealthy",
+            postgres: "Unhealthy",
+            rabbitMq: "Healthy",
+            notifications: "Healthy");
         await AssertLiveAsync(client);
     }
 
@@ -109,12 +125,13 @@ public sealed class HealthEndpointsTests
         HttpStatusCode code,
         string overall,
         string postgres,
-        string rabbitMq)
+        string rabbitMq,
+        params string[] notifications)
     {
         var (status, body, elapsed) = await GetAsync(client, "/health/ready");
 
         // Comparing the whole body also proves that no exception, address or credential is in it.
-        body.Should().Be(ReadyBody(overall, postgres, rabbitMq));
+        body.Should().BeOneOf(notifications.Select(consumer => ReadyBody(overall, postgres, rabbitMq, consumer)));
         status.Should().Be(code);
         elapsed.Should().BeLessThan(ResponseLimit);
     }
@@ -131,7 +148,7 @@ public sealed class HealthEndpointsTests
     // The status code is not enough here: a degraded API also answers 200.
     private static async Task WaitUntilHealthyAsync(HttpClient client)
     {
-        var healthy = (HttpStatusCode.OK, ReadyBody("Healthy", postgres: "Healthy", rabbitMq: "Healthy"));
+        var healthy = (HttpStatusCode.OK, ReadyBody("Healthy", "Healthy", "Healthy", "Healthy"));
         var waiting = Stopwatch.StartNew();
         while (true)
         {
@@ -147,8 +164,8 @@ public sealed class HealthEndpointsTests
         }
     }
 
-    private static string ReadyBody(string overall, string postgres, string rabbitMq) =>
-        $$"""{"status":"{{overall}}","checks":[{"name":"postgres","status":"{{postgres}}"},{"name":"rabbitmq","status":"{{rabbitMq}}"}]}""";
+    private static string ReadyBody(string overall, string postgres, string rabbitMq, string notifications) =>
+        $$"""{"status":"{{overall}}","checks":[{"name":"postgres","status":"{{postgres}}"},{"name":"rabbitmq","status":"{{rabbitMq}}"},{"name":"order-notifications","status":"{{notifications}}"}]}""";
 
     private static async Task<(HttpStatusCode Status, string Body, TimeSpan Elapsed)> GetAsync(
         HttpClient client,

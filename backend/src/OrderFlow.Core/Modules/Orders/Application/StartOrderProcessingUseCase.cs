@@ -1,5 +1,6 @@
 using OrderFlow.Core.Modules.Messaging.Contracts;
 using OrderFlow.Core.Modules.Orders.Application.Abstractions;
+using OrderFlow.Core.Modules.Orders.Contracts.IntegrationEvents;
 using OrderFlow.Core.Modules.Orders.Domain;
 
 namespace OrderFlow.Core.Modules.Orders.Application;
@@ -8,7 +9,9 @@ namespace OrderFlow.Core.Modules.Orders.Application;
 public sealed class StartOrderProcessingUseCase(
     IOrderRepository orders,
     IInbox inbox,
+    IOutbox outbox,
     IUnitOfWork unitOfWork,
+    IIdGenerator ids,
     TimeProvider clock)
 {
     /// <exception cref="ConcurrencyConflictException">Another delivery changed the order first.</exception>
@@ -30,8 +33,11 @@ public sealed class StartOrderProcessingUseCase(
 
         if (order.Status == OrderStatus.Pending)
         {
-            order.StartProcessing(clock.GetUtcNow());
+            var now = clock.GetUtcNow();
+            order.StartProcessing(now);
             orders.Update(order);
+            outbox.Enqueue(new OrderStatusChanged(
+                ids.Create(now), order.Id, order.Status.ToString(), order.Version, order.History[^1].OccurredAt));
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 

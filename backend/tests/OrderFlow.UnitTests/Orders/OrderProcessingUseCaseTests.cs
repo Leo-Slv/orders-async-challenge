@@ -1,6 +1,7 @@
 using OrderFlow.Core.Modules.Messaging.Contracts;
 using OrderFlow.Core.Modules.Orders.Application;
 using OrderFlow.Core.Modules.Orders.Application.Abstractions;
+using OrderFlow.Core.Modules.Orders.Contracts.IntegrationEvents;
 using OrderFlow.Core.Modules.Orders.Domain;
 
 namespace OrderFlow.UnitTests.Orders;
@@ -24,6 +25,8 @@ public sealed class OrderProcessingUseCaseTests
         _store.Order.History[^1].OccurredAt.Should().Be(StartedAt);
         (_store.Updates, _store.Saves).Should().Be((1, 1));
         _store.Inbox.Should().BeEmpty("the message is not completed yet");
+        _store.SavedEvents.Should().Equal(
+            new OrderStatusChanged(_store.Ids.Single(), OrderId, "Processing", Version: 2, StartedAt));
     }
 
     [Theory]
@@ -52,6 +55,21 @@ public sealed class OrderProcessingUseCaseTests
         _store.Order.History[^1].OccurredAt.Should().Be(_store.Now);
         _store.Inbox.Should().Equal(("order-processing", MessageId, _store.Now));
         (_store.Updates, _store.Saves).Should().Be((1, 1));
+        _store.SavedEvents.Should().Equal(
+            new OrderStatusChanged(_store.Ids.Single(), OrderId, "Completed", Version: 3, _store.Now));
+    }
+
+    [Fact]
+    public async Task Event_has_the_instant_of_the_history_and_not_the_one_of_the_clock()
+    {
+        _store.Order = InStatus(OrderStatus.Processing);
+        // The clock of this process is behind the one that started the order.
+        _store.Now = StartedAt.AddSeconds(-1);
+
+        await CompleteAsync();
+
+        _store.Order.History[^1].OccurredAt.Should().Be(StartedAt);
+        _store.SavedEvents.Should().ContainSingle().Which.OccurredAt.Should().Be(StartedAt);
     }
 
     [Fact]
@@ -64,6 +82,7 @@ public sealed class OrderProcessingUseCaseTests
 
         _store.Order.Version.Should().Be(version);
         _store.Inbox.Should().ContainSingle();
+        _store.Events.Should().BeEmpty("the status did not change");
         (_store.Updates, _store.Saves).Should().Be((0, 1));
     }
 
@@ -100,6 +119,7 @@ public sealed class OrderProcessingUseCaseTests
         (await CompleteAsync()).Should().Be(CompleteOrderProcessingResult.OrderNotFound);
 
         _store.Inbox.Should().BeEmpty();
+        _store.Events.Should().BeEmpty();
         _store.Saves.Should().Be(0);
     }
 
@@ -107,15 +127,16 @@ public sealed class OrderProcessingUseCaseTests
     {
         _store.Order!.Status.Should().Be(status);
         _store.Inbox.Should().BeEmpty();
+        _store.Events.Should().BeEmpty();
         (_store.Updates, _store.Saves).Should().Be((0, 0));
     }
 
     private Task<StartOrderProcessingResult> StartAsync() =>
-        new StartOrderProcessingUseCase(_store, _store, _store, _store)
+        new StartOrderProcessingUseCase(_store, _store, _store, _store, _store, _store)
             .ExecuteAsync(MessageId, OrderId, TestContext.Current.CancellationToken);
 
     private Task<CompleteOrderProcessingResult> CompleteAsync() =>
-        new CompleteOrderProcessingUseCase(_store, _store, _store, _store)
+        new CompleteOrderProcessingUseCase(_store, _store, _store, _store, _store, _store)
             .ExecuteAsync(MessageId, OrderId, TestContext.Current.CancellationToken);
 
     private static Order InStatus(OrderStatus status)
@@ -135,7 +156,8 @@ public sealed class OrderProcessingUseCaseTests
     }
 
     /// <summary>Stands for every dependency, and counts what the use cases ask it to change.</summary>
-    private sealed class RecordingStore : TimeProvider, IOrderRepository, IInbox, IUnitOfWork
+    private sealed class RecordingStore
+        : TimeProvider, IOrderRepository, IInbox, IOutbox, IUnitOfWork, IIdGenerator
     {
         public DateTimeOffset Now { get; set; }
 
@@ -144,6 +166,13 @@ public sealed class OrderProcessingUseCaseTests
         public (string Consumer, Guid MessageId)? AlreadyCompleted { get; set; }
 
         public List<(string Consumer, Guid MessageId, DateTimeOffset ProcessedAt)> Inbox { get; } = [];
+
+        public List<IntegrationEvent> Events { get; } = [];
+
+        /// <summary>Only the events registered before the changes were saved.</summary>
+        public IReadOnlyList<IntegrationEvent> SavedEvents { get; private set; } = [];
+
+        public List<Guid> Ids { get; } = [];
 
         public int Updates { get; private set; }
 
@@ -165,7 +194,17 @@ public sealed class OrderProcessingUseCaseTests
         public Task SaveChangesAsync(CancellationToken cancellationToken)
         {
             Saves++;
+            SavedEvents = [.. Events];
             return Task.CompletedTask;
+        }
+
+        public void Enqueue(IntegrationEvent integrationEvent) => Events.Add(integrationEvent);
+
+        public Guid Create(DateTimeOffset instant)
+        {
+            instant.Should().Be(Now);
+            Ids.Add(Guid.NewGuid());
+            return Ids[^1];
         }
 
         public void Add(Order order) => throw new NotSupportedException();

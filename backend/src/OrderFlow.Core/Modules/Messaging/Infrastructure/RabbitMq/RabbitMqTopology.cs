@@ -5,7 +5,7 @@ namespace OrderFlow.Core.Modules.Messaging.Infrastructure.RabbitMq;
 
 /// <summary>
 /// The exchange and the queues of the application. The arguments of a queue cannot change after it is
-/// created: another value needs another name. See ADR 0008.
+/// created: another value needs another name. See ADRs 0008 and 0011.
 /// </summary>
 internal sealed class RabbitMqTopology(DeliveryPolicy policy)
 {
@@ -13,26 +13,41 @@ internal sealed class RabbitMqTopology(DeliveryPolicy policy)
     public const string OrderProcessingQueue = "orderflow.order-processing";
     public const string FailedQueue = $"{OrderProcessingQueue}.failed";
 
+    /// <summary>What the API tells the browsers. A queue of its own, so that neither delays the other.</summary>
+    public const string OrderNotificationsQueue = "orderflow.order-notifications";
+
     /// <summary>The exchange that delivers straight to the queue named by the routing key.</summary>
     public const string DefaultExchange = "";
 
     private const string OrderCreatedKey = "orders.order-created";
+    private const string OrderStatusChangedKey = "orders.order-status-changed";
 
     /// <summary>Deliveries interrupted by a lost connection before the broker gives the message up.</summary>
     private const int DeliveryLimit = 20;
 
     private const int NoDeliveryLimit = -1;
 
+    /// <summary>After this, the browsers have already read the new status by themselves.</summary>
+    private static readonly TimeSpan NotificationLifetime = TimeSpan.FromMinutes(1);
+
     /// <returns>Null when the event has no route.</returns>
-    public static string? GetRoutingKey(string eventType) =>
-        eventType == OrderCreated.EventName ? OrderCreatedKey : null;
+    public static string? GetRoutingKey(string eventType) => eventType switch
+    {
+        OrderCreated.EventName => OrderCreatedKey,
+        OrderStatusChanged.EventName => OrderStatusChangedKey,
+        _ => null,
+    };
 
     /// <param name="failedAttempt">The attempt that has just failed, starting at 1.</param>
     /// <returns>Null when no attempt is left.</returns>
     public string? GetRetryQueue(int failedAttempt) =>
         failedAttempt < policy.MaxAttempts ? RetryQueueName(policy.RetryDelays[failedAttempt - 1]) : null;
 
-    /// <summary>Creates what is missing. Every destination exists before the queue that depends on it.</summary>
+    /// <summary>
+    /// Creates what is missing. Every destination exists before the queue that depends on it. The
+    /// notifications queue is included because, without a destination, the events would stay in the outbox
+    /// until the API started for the first time.
+    /// </summary>
     public async Task DeclareAsync(IChannel channel, CancellationToken cancellationToken)
     {
         // The broker would apply a limit of 20 by itself and, as this queue has no dead-letter destination,
@@ -53,10 +68,25 @@ internal sealed class RabbitMqTopology(DeliveryPolicy policy)
             await DeclareQueueAsync(channel, RetryQueueName(delay), retry, cancellationToken);
         }
 
-        await channel.ExchangeDeclareAsync(
-            EventsExchange, ExchangeType.Topic, durable: true, autoDelete: false, cancellationToken: cancellationToken);
+        await DeclareNotificationsAsync(channel, cancellationToken);
         await channel.QueueBindAsync(
             OrderProcessingQueue, EventsExchange, OrderCreatedKey, cancellationToken: cancellationToken);
+    }
+
+    /// <summary>Creates only the exchange and the notifications queue, if missing.</summary>
+    public async Task DeclareNotificationsAsync(IChannel channel, CancellationToken cancellationToken)
+    {
+        await channel.ExchangeDeclareAsync(
+            EventsExchange, ExchangeType.Topic, durable: true, autoDelete: false, cancellationToken: cancellationToken);
+
+        // Without a dead-letter destination, the broker discards the expired notifications.
+        var notifications = new Dictionary<string, object?>
+        {
+            ["x-message-ttl"] = (long)NotificationLifetime.TotalMilliseconds,
+        };
+        await DeclareQueueAsync(channel, OrderNotificationsQueue, notifications, cancellationToken);
+        await channel.QueueBindAsync(
+            OrderNotificationsQueue, EventsExchange, OrderStatusChangedKey, cancellationToken: cancellationToken);
     }
 
     // With at-least-once, the message only leaves the queue after the destination confirms it.
