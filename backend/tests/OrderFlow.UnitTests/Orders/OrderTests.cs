@@ -179,6 +179,47 @@ public sealed class OrderTests
         rehydrate.Should().Throw<ArgumentException>().WithParameterName("history");
     }
 
+    // Elapsed milliseconds since the recorded start. They are negative when this clock is behind.
+    [Theory]
+    [InlineData(0, 5000)]
+    [InlineData(3000, 2000)]
+    [InlineData(4999, 1)]
+    [InlineData(5000, 0)]
+    [InlineData(3_600_000, 0)]
+    [InlineData(-1, 5000)]
+    [InlineData(-3_600_000, 5000)]
+    public void Remaining_time_counts_from_the_start_and_stays_within_the_limits(int elapsed, int expected)
+    {
+        var order = InStatus(OrderStatus.Processing);
+        var startedAt = order.History[^1].OccurredAt;
+
+        order.GetRemainingProcessingTime(startedAt.AddMilliseconds(elapsed))
+            .Should().Be(TimeSpan.FromMilliseconds(expected));
+    }
+
+    [Fact]
+    public void Remaining_time_is_complete_at_the_instant_of_the_start()
+    {
+        // The recorded instant loses the last digit, which must not shorten the wait.
+        var now = CreatedAt.AddTicks(1_234_567);
+        var order = InStatus(OrderStatus.Pending);
+        order.StartProcessing(now);
+
+        order.GetRemainingProcessingTime(now).Should().Be(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public void Completed_order_has_no_remaining_time() =>
+        InStatus(OrderStatus.Completed).GetRemainingProcessingTime(CreatedAt).Should().Be(TimeSpan.Zero);
+
+    [Fact]
+    public void Pending_order_has_no_processing_to_measure()
+    {
+        var measure = () => InStatus(OrderStatus.Pending).GetRemainingProcessingTime(CreatedAt);
+
+        measure.Should().Throw<InvalidOperationException>();
+    }
+
     private static Order InStatus(OrderStatus status)
     {
         var order = Order.Create(Id, "Maria Silva", "Teclado", 199.90m, CreatedAt);

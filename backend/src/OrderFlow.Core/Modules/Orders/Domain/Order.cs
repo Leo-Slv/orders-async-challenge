@@ -8,6 +8,9 @@ public sealed class Order
     public const decimal MaxAmount = 999_999_999.99m;
     public const int AmountDecimals = 2;
 
+    /// <summary>How long an order stays in <see cref="OrderStatus.Processing"/> before it is completed.</summary>
+    public static readonly TimeSpan ProcessingDuration = TimeSpan.FromSeconds(5);
+
     private readonly List<OrderStatusChange> _history;
 
     private Order(
@@ -90,6 +93,28 @@ public sealed class Order
 
     public void Complete(DateTimeOffset occurredAt) =>
         ChangeStatus(OrderStatus.Processing, OrderStatus.Completed, occurredAt);
+
+    /// <summary>
+    /// Returns what is left of the processing, counted from its recorded start, so that resuming it does not
+    /// begin the wait again. Always between zero and <see cref="ProcessingDuration"/>, even if the start was
+    /// recorded by a process with a different clock.
+    /// </summary>
+    public TimeSpan GetRemainingProcessingTime(DateTimeOffset now)
+    {
+        if (Status == OrderStatus.Pending)
+        {
+            throw new InvalidOperationException("The processing has not started.");
+        }
+
+        if (Status == OrderStatus.Completed)
+        {
+            return TimeSpan.Zero;
+        }
+
+        var remaining = _history[^1].OccurredAt + ProcessingDuration - Normalize(now);
+
+        return TimeSpan.FromTicks(Math.Clamp(remaining.Ticks, 0, ProcessingDuration.Ticks));
+    }
 
     /// <summary>Counts characters as PostgreSQL does: an emoji is one, not the two of <c>string.Length</c>.</summary>
     internal static int CountCharacters(string text) => text.EnumerateRunes().Count();

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using OrderFlow.Core.Modules.Orders.Application;
 using OrderFlow.Core.Modules.Orders.Application.Abstractions;
 using OrderFlow.Core.Modules.Orders.Domain;
 
@@ -27,8 +28,7 @@ public sealed class OrderConcurrencyTests(PostgresServer postgres)
         await SaveAsync(first, firstOrder);
         var saveSecond = () => SaveAsync(second, secondOrder);
 
-        // The base exception: the repeated status may be refused before the version is compared.
-        await saveSecond.Should().ThrowAsync<DbUpdateException>();
+        await saveSecond.Should().ThrowAsync<ConcurrencyConflictException>();
         await using var check = api.CreateScope();
         var stored = await LoadAsync(check, id);
         stored.Version.Should().Be(2);
@@ -49,7 +49,8 @@ public sealed class OrderConcurrencyTests(PostgresServer postgres)
         await api.ExecuteAsync("UPDATE orders.orders SET version = 2");
         var save = () => SaveAsync(scope, order);
 
-        await save.Should().ThrowAsync<DbUpdateConcurrencyException>();
+        (await save.Should().ThrowAsync<ConcurrencyConflictException>())
+            .WithInnerException<DbUpdateConcurrencyException>();
         (await api.CountRowsAsync()).Should().Be((1, 1, 1));
         await using var check = api.CreateScope();
         (await LoadAsync(check, id)).Status.Should().Be(OrderStatus.Pending);
@@ -68,6 +69,21 @@ public sealed class OrderConcurrencyTests(PostgresServer postgres)
         (await repeat.Should().ThrowAsync<PostgresException>())
             .Which.ConstraintName.Should().Be("pk_order_status_history");
         await insert("Processing");
+    }
+
+    [Fact]
+    public async Task Repeated_order_id_is_not_taken_for_a_conflict()
+    {
+        await using var api = await OrdersApi.StartAsync(postgres);
+        var id = await CreateAsync(api);
+        await using var scope = api.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IOrderRepository>()
+            .Add(Order.Create(id, "a", "b", 1m, DateTimeOffset.UnixEpoch));
+        var save = () => scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Cancellation);
+
+        (await save.Should().ThrowAsync<DbUpdateException>())
+            .WithInnerException<PostgresException>()
+            .Which.ConstraintName.Should().Be("pk_orders");
     }
 
     private static async Task<Guid> CreateAsync(OrdersApi api)

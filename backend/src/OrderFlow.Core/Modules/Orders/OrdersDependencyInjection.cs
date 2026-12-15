@@ -25,11 +25,15 @@ public static class OrdersDependencyInjection
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IOrderQueries, OrderQueries>();
         services.AddScoped<IOutbox, OrdersOutbox>();
+        services.AddScoped<IOutboxStore, OrdersOutboxStore>();
+        services.AddScoped<IInbox, OrdersInbox>();
         services.AddScoped<IUnitOfWork, OrdersUnitOfWork>();
 
         services.AddScoped<CreateOrderUseCase>();
         services.AddScoped<ListOrdersUseCase>();
         services.AddScoped<GetOrderUseCase>();
+        services.AddScoped<StartOrderProcessingUseCase>();
+        services.AddScoped<CompleteOrderProcessingUseCase>();
 
         return services;
     }

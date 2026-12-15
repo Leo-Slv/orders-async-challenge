@@ -7,8 +7,9 @@ namespace OrderFlow.IntegrationTests.Migrator;
 public sealed class OrdersMigrationTests(PostgresServer postgres)
 {
     private const string PhaseOne = "CreateOrdersSchema";
+    private const string PhaseTwo = "AddOrders";
 
-    private static readonly string[] ExpectedColumns =
+    private static readonly string[] PhaseTwoColumns =
     [
         "order_status_history.order_id uuid not null",
         "order_status_history.status character varying(20) not null",
@@ -27,8 +28,23 @@ public sealed class OrdersMigrationTests(PostgresServer postgres)
         "outbox_messages.occurred_at timestamp with time zone not null",
     ];
 
-    private static readonly string[] ExpectedIndexes =
+    private static readonly string[] ExpectedColumns =
+    [
+        .. PhaseTwoColumns,
+        "inbox_messages.consumer character varying(100) not null",
+        "inbox_messages.message_id uuid not null",
+        "inbox_messages.processed_at timestamp with time zone not null",
+        "outbox_messages.published_at timestamp with time zone null",
+        "outbox_messages.claim_id uuid null",
+        "outbox_messages.locked_until timestamp with time zone null",
+        "outbox_messages.publish_attempts integer not null",
+    ];
+
+    private static readonly string[] PhaseTwoIndexes =
         ["pk_order_status_history", "pk_orders", "pk_outbox_messages"];
+
+    private static readonly string[] ExpectedIndexes =
+        [.. PhaseTwoIndexes, "ix_outbox_messages_pending", "pk_inbox_messages"];
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -54,6 +70,49 @@ public sealed class OrdersMigrationTests(PostgresServer postgres)
 
         await AssertTablesAsync(connectionString);
     }
+
+    [Fact]
+    public async Task Messages_of_phase_two_are_kept_and_stay_pending()
+    {
+        var connectionString = await postgres.CreateEmptyDatabaseAsync();
+        await MigrateAsync(connectionString, PhaseTwo);
+        await AssertTablesAsync(connectionString, PhaseTwoColumns, PhaseTwoIndexes);
+        await ReadAsync(
+            connectionString,
+            """
+            INSERT INTO orders.outbox_messages
+            SELECT gen_random_uuid(), gen_random_uuid(), 'OrderCreated', '{}', now() FROM generate_series(1, 2)
+            """);
+        var stored = await ReadMessagesAsync(connectionString);
+
+        await RunMigratorAsync(connectionString);
+
+        await AssertTablesAsync(connectionString);
+        (await ReadMessagesAsync(connectionString)).Should().HaveCount(2).And.Equal(stored);
+        (await ReadAsync(
+            connectionString,
+            """
+            SELECT id::text FROM orders.outbox_messages
+            WHERE published_at IS NULL AND claim_id IS NULL AND locked_until IS NULL AND publish_attempts = 0
+            """)).Should().HaveCount(2);
+
+        await MigrateAsync(connectionString, PhaseTwo);
+
+        await AssertTablesAsync(connectionString, PhaseTwoColumns, PhaseTwoIndexes);
+        (await ReadMessagesAsync(connectionString)).Should().Equal(stored);
+
+        await MigrateAsync(connectionString, target: null);
+
+        await AssertTablesAsync(connectionString);
+        (await ReadMessagesAsync(connectionString)).Should().Equal(stored);
+    }
+
+    [Fact]
+    public async Task Index_of_pending_messages_leaves_the_published_ones_out() =>
+        (await ReadAsync(
+            await postgres.CreateMigratedDatabaseAsync(),
+            "SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_outbox_messages_pending'"))
+            .Should().ContainSingle().Which.Should().EndWith("(occurred_at, id) WHERE (published_at IS NULL)");
 
     [Fact]
     public async Task Can_be_reverted_and_applied_again()
@@ -111,12 +170,22 @@ public sealed class OrdersMigrationTests(PostgresServer postgres)
         await context.Database.MigrateAsync(target, Cancellation);
     }
 
-    private static async Task AssertTablesAsync(string connectionString)
+    private static Task AssertTablesAsync(string connectionString) =>
+        AssertTablesAsync(connectionString, ExpectedColumns, ExpectedIndexes);
+
+    private static async Task AssertTablesAsync(string connectionString, string[] columns, string[] indexes)
     {
-        (await ReadColumnsAsync(connectionString)).Should().BeEquivalentTo(ExpectedColumns);
+        (await ReadColumnsAsync(connectionString)).Should().BeEquivalentTo(columns);
         (await ReadAsync(connectionString, "SELECT indexname::text FROM pg_indexes WHERE schemaname = 'orders'"))
-            .Should().BeEquivalentTo(ExpectedIndexes);
+            .Should().BeEquivalentTo(indexes);
     }
+
+    private static Task<List<string>> ReadMessagesAsync(string connectionString) => ReadAsync(
+        connectionString,
+        """
+        SELECT concat_ws(' ', id, correlation_id, event_type, payload, occurred_at)
+        FROM orders.outbox_messages ORDER BY id
+        """);
 
     private static Task<List<string>> ReadColumnsAsync(string connectionString) => ReadAsync(
         connectionString,
