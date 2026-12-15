@@ -1,0 +1,9 @@
+{
+  "messageId": "0193c8f2-7a1e-7c3b-9d54-000000000002",
+  "correlationId": "0193c8f2-7a1e-7c3b-9d54-000000000001",
+  "eventType": "OrderCreated",
+  "occurredAt": "2026-12-15T13:45:30.123456Z",
+  "payload": {
+    "orderId": "0193c8f2-7a1e-7c3b-9d54-000000000001"
+  }
+}

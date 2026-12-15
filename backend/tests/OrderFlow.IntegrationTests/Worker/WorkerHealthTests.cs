@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Net;
+using Microsoft.EntityFrameworkCore;
+using OrderFlow.IntegrationTests.Orders;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 
@@ -8,6 +10,9 @@ namespace OrderFlow.IntegrationTests.Worker;
 public sealed class WorkerHealthTests
 {
     private static readonly TimeSpan ResponseLimit = TimeSpan.FromSeconds(5);
+
+    // With heartbeats of 15 seconds, the client takes about a minute to give up a frozen broker.
+    private static readonly TimeSpan ChangeLimit = TimeSpan.FromMinutes(2);
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -28,38 +33,43 @@ public sealed class WorkerHealthTests
             .WithPassword(WorkerFactory.Password)
             .Build();
         await postgres.StartAsync(Cancellation);
+        await using (var context = PostgresServer.CreateContext(postgres.GetConnectionString()))
+        {
+            await context.Database.MigrateAsync(Cancellation);
+        }
 
         // The worker starts before the broker exists.
         await using var worker = new WorkerFactory(postgresPort, rabbitMqPort);
         using var client = worker.CreateClient();
-        await AssertReadyAsync(client, postgres: "Healthy", rabbitMq: "Unhealthy");
+        await WaitUntilBrokerIsDownAsync(client);
         await AssertLiveAsync(client);
 
         await broker.StartAsync(Cancellation);
-        await WaitUntilReadyAsync(client);
+        await WaitUntilAsync(client, "Healthy", "Healthy", "Healthy", "Healthy");
 
         // Stopped: the open connection is closed and new ones are refused.
         await broker.StopAsync(Cancellation);
-        await AssertReadyAsync(client, postgres: "Healthy", rabbitMq: "Unhealthy");
+        await WaitUntilBrokerIsDownAsync(client);
         await AssertLiveAsync(client);
 
         await broker.StartAsync(Cancellation);
-        await WaitUntilReadyAsync(client);
+        await WaitUntilAsync(client, "Healthy", "Healthy", "Healthy", "Healthy");
 
-        // Frozen: the connection stays open and nothing answers.
+        // Frozen: nothing answers, and only the lack of heartbeats shows that the connection is lost.
         await broker.PauseAsync(Cancellation);
-        await AssertReadyAsync(client, postgres: "Healthy", rabbitMq: "Unhealthy");
+        await WaitUntilBrokerIsDownAsync(client);
         await AssertLiveAsync(client);
 
         await broker.UnpauseAsync(Cancellation);
-        await WaitUntilReadyAsync(client);
+        await WaitUntilAsync(client, "Healthy", "Healthy", "Healthy", "Healthy");
 
         await postgres.StopAsync(Cancellation);
-        await AssertReadyAsync(client, postgres: "Unhealthy", rabbitMq: "Healthy");
+        await WaitUntilAsync(
+            client, postgres: "Unhealthy", rabbitMq: "Healthy", consumer: "Healthy", relay: "Unhealthy");
         await AssertLiveAsync(client);
 
         await postgres.StartAsync(Cancellation);
-        await WaitUntilReadyAsync(client);
+        await WaitUntilAsync(client, "Healthy", "Healthy", "Healthy", "Healthy");
     }
 
     [Fact]
@@ -69,7 +79,11 @@ public sealed class WorkerHealthTests
         await using var worker = new WorkerFactory(server.Port, server.Port);
         using var client = worker.CreateClient();
 
-        await AssertReadyAsync(client, postgres: "Unhealthy", rabbitMq: "Unhealthy");
+        var (status, body, elapsed) = await GetAsync(client, "/health/ready");
+
+        status.Should().Be(HttpStatusCode.ServiceUnavailable);
+        body.Should().Be(ReadyBody("Unhealthy", "Unhealthy", "Unhealthy", "Unhealthy"));
+        elapsed.Should().BeLessThan(ResponseLimit);
         await AssertLiveAsync(client);
     }
 
@@ -85,16 +99,8 @@ public sealed class WorkerHealthTests
         (await GetAsync(client, path)).Status.Should().Be(HttpStatusCode.NotFound);
     }
 
-    // Comparing the whole body also proves that no exception, address or credential is in it.
-    private static async Task AssertReadyAsync(HttpClient client, string postgres, string rabbitMq)
-    {
-        var (status, body, elapsed) = await GetAsync(client, "/health/ready");
-
-        status.Should().Be(HttpStatusCode.ServiceUnavailable);
-        body.Should().Be(
-            $$"""{"status":"Unhealthy","checks":[{"name":"postgres","status":"{{postgres}}"},{"name":"rabbitmq","status":"{{rabbitMq}}"}]}""");
-        elapsed.Should().BeLessThan(ResponseLimit);
-    }
+    private static Task WaitUntilBrokerIsDownAsync(HttpClient client) => WaitUntilAsync(
+        client, postgres: "Healthy", rabbitMq: "Unhealthy", consumer: "Unhealthy", relay: "Unhealthy");
 
     private static async Task AssertLiveAsync(HttpClient client)
     {
@@ -105,14 +111,40 @@ public sealed class WorkerHealthTests
         elapsed.Should().BeLessThan(TimeSpan.FromSeconds(1));
     }
 
-    private static async Task WaitUntilReadyAsync(HttpClient client)
+    // Comparing the whole body also proves that no exception, address or credential is in it.
+    private static async Task WaitUntilAsync(
+        HttpClient client,
+        string postgres,
+        string rabbitMq,
+        string consumer,
+        string relay)
     {
+        var expected = ReadyBody(postgres, rabbitMq, consumer, relay);
         var waiting = Stopwatch.StartNew();
-        while ((await GetAsync(client, "/health/ready")).Status != HttpStatusCode.OK)
+        while (true)
         {
-            waiting.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(60), "the worker must recover by itself");
+            var (status, body, elapsed) = await GetAsync(client, "/health/ready");
+            elapsed.Should().BeLessThan(ResponseLimit);
+            status.Should().Be(
+                body.Contains("Unhealthy") ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK);
+            if (body == expected)
+            {
+                return;
+            }
+
+            waiting.Elapsed.Should().BeLessThan(
+                ChangeLimit, "the worker must notice by itself, but answered {0}", body);
             await Task.Delay(TimeSpan.FromMilliseconds(250), Cancellation);
         }
+    }
+
+    private static string ReadyBody(string postgres, string rabbitMq, string consumer, string relay)
+    {
+        var overall = new[] { postgres, rabbitMq, consumer, relay }.All(status => status == "Healthy")
+            ? "Healthy"
+            : "Unhealthy";
+
+        return $$"""{"status":"{{overall}}","checks":[{"name":"postgres","status":"{{postgres}}"},{"name":"rabbitmq","status":"{{rabbitMq}}"},{"name":"order-consumer","status":"{{consumer}}"},{"name":"outbox-relay","status":"{{relay}}"}]}""";
     }
 
     private static async Task<(HttpStatusCode Status, string Body, TimeSpan Elapsed)> GetAsync(

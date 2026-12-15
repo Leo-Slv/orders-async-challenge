@@ -4,7 +4,8 @@ namespace OrderFlow.Core.Modules.Messaging.Infrastructure.RabbitMq;
 
 /// <summary>
 /// The connection shared by the whole process. It opens on first use, so the process starts without
-/// the broker. Once open, the client recovers it after a failure; until then, each use retries.
+/// the broker, and opens again when it is found closed. The client's own recovery is off: it does not
+/// cover the first connection nor channels closed by an error, and would compete with this one.
 /// </summary>
 internal sealed class RabbitMqConnection(RabbitMqOptions options) : IAsyncDisposable
 {
@@ -15,10 +16,14 @@ internal sealed class RabbitMqConnection(RabbitMqOptions options) : IAsyncDispos
     {
         HostName = options.Host,
         Port = options.Port,
+        VirtualHost = options.VirtualHost,
         UserName = options.Username,
         Password = options.Password,
         RequestedConnectionTimeout = AttemptTimeout,
         HandshakeContinuationTimeout = AttemptTimeout,
+        AutomaticRecoveryEnabled = false,
+        // The default is 60 seconds. A frozen broker is only noticed by the lack of heartbeats.
+        RequestedHeartbeat = TimeSpan.FromSeconds(15),
     };
 
     private readonly CancellationTokenSource _disposing = new();
@@ -26,13 +31,19 @@ internal sealed class RabbitMqConnection(RabbitMqOptions options) : IAsyncDispos
     private Task<IConnection>? _opening;
 
     /// <summary>
-    /// Returns the shared connection, which may be closed while the client recovers it. The token
-    /// cancels only the wait: the attempt is shared with other callers and goes on without this one.
+    /// Returns the shared connection, opening a new one if it was closed. The token cancels only the
+    /// wait: the attempt is shared with other callers and goes on without this one.
     /// </summary>
     public Task<IConnection> GetAsync(CancellationToken cancellationToken)
     {
         lock (_lock)
         {
+            if (_opening is { IsCompletedSuccessfully: true, Result.IsOpen: false })
+            {
+                _ = ReleaseAsync(_opening.Result);
+                _opening = null;
+            }
+
             if (_opening is null or { IsFaulted: true } or { IsCanceled: true })
             {
                 _opening = _factory.CreateConnectionAsync(_disposing.Token);
@@ -63,4 +74,9 @@ internal sealed class RabbitMqConnection(RabbitMqOptions options) : IAsyncDispos
             await opening.Result.DisposeAsync();
         }
     }
+
+    // The connection is already closed, so a failure here changes nothing.
+    private static async Task ReleaseAsync(IConnection closed) =>
+        await Task.Run(() => closed.DisposeAsync().AsTask())
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 }
