@@ -4,10 +4,28 @@
   color-scheme: light;
   --background: #f8fafc;
   --foreground: #0f172a;
+  --card: #ffffff;
+  --muted: #f1f5f9;
   --muted-foreground: #475569;
+  --skeleton: #e2e8f0;
+  --border: #e2e8f0;
+  /* At least 3:1 against the card, as WCAG requires for the outline of a control. */
+  --input: #64748b;
   --primary: #1d4ed8;
   --primary-hover: #1e40af;
   --primary-foreground: #ffffff;
+  --destructive: #b91c1c;
+  --warning: #fffbeb;
+  --warning-foreground: #78350f;
+  --success: #f0fdf4;
+  --success-foreground: #14532d;
+  --status-pending: #fef3c7;
+  --status-pending-foreground: #78350f;
+  --status-processing: #dbeafe;
+  --status-processing-foreground: #1e3a8a;
+  --status-completed: #dcfce7;
+  --status-completed-foreground: #14532d;
+  --highlight: #fde68a;
 }
 
 @theme inline {
@@ -15,13 +33,33 @@
     system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-skeleton: var(--skeleton);
+  --color-border: var(--border);
+  --color-input: var(--input);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-foreground: var(--status-pending-foreground);
+  --color-status-processing: var(--status-processing);
+  --color-status-processing-foreground: var(--status-processing-foreground);
+  --color-status-completed: var(--status-completed);
+  --color-status-completed-foreground: var(--status-completed-foreground);
 }
 
 @layer base {
+  * {
+    @apply border-border;
+  }
+
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
@@ -29,5 +67,34 @@
   :focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
+  }
+}
+
+/*
+ * Two equal animations: an element that changes twice in a row alternates between them,
+ * because CSS only restarts an animation when its name changes.
+ *
+ * In steps, because each frame repaints the table: with 1,000 orders in progress, a continuous
+ * animation kept the browser busy most of the time.
+ */
+@keyframes status-changed-odd {
+  from {
+    background-color: var(--highlight);
+  }
+}
+
+@keyframes status-changed-even {
+  from {
+    background-color: var(--highlight);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-highlight='odd'] {
+    animation: status-changed-odd 1.8s steps(6);
+  }
+
+  [data-highlight='even'] {
+    animation: status-changed-even 1.8s steps(6);
   }
 }
