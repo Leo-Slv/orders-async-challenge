@@ -1,0 +1,44 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Reference repos (cloned outside the repo, in ../refs; never committed)
+refs/
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+.vs/
+*.received.*
+coverage*.xml
+coverage*.json
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*
+
+# Playwright
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
