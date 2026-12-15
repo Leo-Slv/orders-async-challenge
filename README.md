@@ -3,24 +3,50 @@
 Sistema de pedidos com processamento assíncrono: a API registra o pedido, um
 worker o processa via RabbitMQ e a tela acompanha o status em tempo real.
 
-> Em construção. As seções abaixo são preenchidas a cada fase.
+> Em construção. A fundação está pronta: a stack sobe completa, mas ainda sem
+> funcionalidades de pedidos. As demais seções são preenchidas a cada fase.
 
 ## Como rodar
 
-Pré-requisitos: Docker com Docker Compose.
+Pré-requisito: Docker com Docker Compose 2.23.1 ou superior.
 
 ```powershell
 Copy-Item .env.example .env
 docker compose up --build
 ```
 
-| Serviço | Endereço |
-| --- | --- |
-| Front-end | a definir |
-| API (Scalar) | a definir |
-| RabbitMQ (painel) | a definir |
-| pgAdmin | a definir |
-| Jaeger | a definir |
+No Linux ou macOS, use `cp .env.example .env`.
+
+| Serviço | Endereço | Acesso |
+| --- | --- | --- |
+| Front-end | <http://localhost:3000> | livre |
+| API (Scalar) | <http://localhost:8080/scalar> | livre |
+| RabbitMQ (painel) | <http://localhost:15672> | `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS` |
+| pgAdmin | <http://localhost:5050> | `PGADMIN_DEFAULT_EMAIL` e `PGADMIN_DEFAULT_PASSWORD` |
+| Jaeger | <http://localhost:16686> | livre |
+| PostgreSQL | `localhost:5433` | `POSTGRES_USER` e `POSTGRES_PASSWORD` |
+
+Os valores de acesso ficam no `.env`. No pgAdmin, o servidor já está
+registrado; na primeira conexão, informe a senha `POSTGRES_PASSWORD`.
+
+As portas são publicadas somente na própria máquina (`127.0.0.1`).
+
+### Saúde dos serviços
+
+- `GET /health/live`: o processo da API está no ar.
+- `GET /health/ready`: estado do PostgreSQL e do RabbitMQ. Sem o banco,
+  responde 503; sem o broker, 200 com `Degraded`.
+- `docker compose ps` mostra a saúde de todos os serviços. `migrate` aplica as
+  migrations e encerra; `docker compose ps -a` mostra seu código de saída.
+
+### Problemas comuns
+
+- **Porta em uso:** altere a porta no `.env`. Ao mudar `API_PORT`, ajuste também
+  `NEXT_PUBLIC_API_URL` e suba com `--build`, pois essa URL é incorporada ao
+  front-end durante o build.
+- **Senha alterada no `.env` sem efeito:** PostgreSQL, RabbitMQ e pgAdmin só
+  leem as credenciais ao criar seus volumes. `docker compose down -v` recria os
+  volumes e **apaga todos os dados** da stack.
 
 ## Arquitetura
 
@@ -29,7 +55,14 @@ evento de status -> SignalR -> navegador._
 
 ## Decisões técnicas
 
-_A preencher, com links para `docs/adr/`._
+| ADR | Decisão |
+| --- | --- |
+| [0001](docs/adr/0001-executaveis-separados-com-nucleo-compartilhado.md) | Executáveis separados com um núcleo compartilhado |
+| [0002](docs/adr/0002-rabbitmq-com-cliente-oficial.md) | RabbitMQ com o cliente oficial |
+| [0003](docs/adr/0003-outbox-transacional-e-consumidor-idempotente.md) | Outbox transacional e consumidor idempotente |
+| [0004](docs/adr/0004-signalr-com-fallback-por-polling.md) | SignalR com fallback por polling |
+| [0005](docs/adr/0005-assistente-de-ia-com-ferramentas-fixas.md) | Assistente de IA com ferramentas fixas |
+| [0006](docs/adr/0006-ambiente-de-execucao-com-docker-compose.md) | Ambiente de execução com Docker Compose |
 
 ## Premissas
 
@@ -39,9 +72,37 @@ _A preencher, com links para `docs/adr/`._
   `America/Sao_Paulo`.
 - Sem chave de IA o sistema funciona; só o assistente fica desativado.
 
-## Testes
+## Desenvolvimento e testes
 
-_A preencher: como rodar testes do back-end, do front-end e o Playwright._
+Rodar o projeto só exige Docker. Para desenvolver, são necessários o SDK
+.NET 10 e o Node 24.
+
+Back-end, a partir de `backend/` (os testes de integração usam o Docker):
+
+```powershell
+dotnet build OrderFlow.slnx
+dotnet test OrderFlow.slnx
+dotnet format OrderFlow.slnx --verify-no-changes
+```
+
+Front-end, a partir de `web/`:
+
+```powershell
+npm ci
+npm run format:check
+npm run lint
+npm run typecheck
+npm run test
+```
+
+`npm run dev` e `npm run build` precisam de `NEXT_PUBLIC_API_URL`. Fora do
+Docker, defina-a em `web/.env.local` (ignorado pelo Git):
+
+```text
+NEXT_PUBLIC_API_URL=http://localhost:8080
+```
+
+O CI executa essas verificações e também sobe a stack completa.
 
 ## Assistente de IA (opcional)
 
@@ -54,6 +115,6 @@ backend/       solução .NET: núcleo OrderFlow.Core, executáveis Api,
                Worker e Migrator (src/) e testes (tests/)
 web/           front-end Next.js e seus testes
 docs/          enunciado, specs e ADRs
-compose.yaml   orquestração do ambiente (a criar)
+compose.yaml   orquestração do ambiente
 .env.example   variáveis de ambiente de exemplo
 ```

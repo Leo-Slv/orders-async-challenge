@@ -1,0 +1,10 @@
+# The images need only the source projects and the build settings.
+*
+!src/
+!global.json
+!Directory.Build.props
+!Directory.Packages.props
+!.editorconfig
+**/bin/
+**/obj/
+**/*.user

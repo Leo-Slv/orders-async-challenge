@@ -134,7 +134,7 @@ Mantenha testes específicos próximos aos componentes e helpers.
 Utilize mocks somente em testes isolados.
 Valide os fluxos principais contra a API real antes de concluir a fase.
 
-Comandos previstos, todos a confirmar após criação de package.json:
+Comandos disponíveis; `test:e2e` será criado com o Playwright:
 
 - `npm ci`
 - `npm run dev`
