@@ -61,7 +61,9 @@ services:
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      # Not rabbitmq-diagnostics: run as root on a new volume, it may create the Erlang cookie
+      # before the server does, and the server then cannot read it and exits.
+      test: ["CMD", "nc", "-z", "127.0.0.1", "5672"]
       interval: 10s
       timeout: 10s
       retries: 5
