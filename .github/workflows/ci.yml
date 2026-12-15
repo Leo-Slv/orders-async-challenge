@@ -110,6 +110,27 @@ jobs:
           curl -fsS "http://localhost:8080/orders/$id" \
             | jq -e '.customer == "Maria Silva" and .amount == 199.90 and (.history | length) >= 1'
           curl -fsS http://localhost:8080/orders | jq -e --arg id "$id" 'any(.[]; .id == $id)'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Test the screens in the browser
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Keep the browser test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright
+          path: |
+            web/playwright-report
+            web/test-results
+          if-no-files-found: ignore
+          retention-days: 7
       # Two workers from here on, so every check below also covers them working together.
       - name: Run a second worker
         run: docker compose up -d --no-recreate --wait --wait-timeout 120 --scale worker=2 worker
