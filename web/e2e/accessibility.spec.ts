@@ -1,7 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expectNoViolations } from './axe';
-import { API_URL, expect, type OrdersApi, test, uniqueName } from './fixtures';
+import {
+  expect,
+  type OrdersApi,
+  stubAssistant,
+  test,
+  uniqueName,
+} from './fixtures';
 
 async function openList(page: Page, api: OrdersApi) {
   const order = await api.create();
@@ -70,7 +76,9 @@ for (const [description, id] of [
     await expectNoViolations(page);
 
     await page.getByRole('link', { name: 'Ver todos os pedidos' }).click();
-    await expect(page.getByRole('heading', { name: 'Pedidos' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Pedidos', exact: true }),
+    ).toBeVisible();
   });
 }
 
@@ -87,9 +95,7 @@ test('an order can be created and opened only with the keyboard', async ({
   }
 
   // With a key, the assistant adds a button to the sequence.
-  await page.route(`${API_URL}/assistant`, (route) =>
-    route.fulfill({ json: { available: false } }),
-  );
+  await stubAssistant(page, false);
   await page.goto('/');
   await tabTo(page.getByRole('link', { name: 'OrderFlow' }));
   await tabTo(page.getByRole('link', { name: 'Documentação da API' }));

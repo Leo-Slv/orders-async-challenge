@@ -1,25 +1,16 @@
-import Link from 'next/link';
-
+import { Brand } from '@/components/brand';
 import { env } from '@/lib/env';
-import { routes } from '@/lib/routes';
 
 export function SiteHeader() {
   return (
-    <header className="border-b bg-card">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
-        <Link
-          href={routes.orders}
-          className="text-lg font-semibold tracking-tight"
-        >
-          OrderFlow
-        </Link>
-        <a
-          href={`${env.apiUrl}/scalar`}
-          className="text-sm text-primary underline-offset-4 hover:underline"
-        >
-          Documentação da API
-        </a>
-      </div>
+    <header className="flex h-16 items-center justify-between gap-4 border-b bg-background px-4 sm:px-8 xl:sticky xl:top-0 xl:z-40">
+      <Brand />
+      <a
+        href={`${env.apiUrl}/scalar`}
+        className="text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover"
+      >
+        Documentação da API
+      </a>
     </header>
   );
 }

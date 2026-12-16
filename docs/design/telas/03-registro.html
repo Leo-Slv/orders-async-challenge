@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Registro</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+body{margin:0}
+a{color:#FFE0C2}a:hover{color:#FFD0A3}
+input:focus,button:focus-visible{outline:2px solid #FFE0C2;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:100%;min-height:900px;display:flex;flex-wrap:wrap;font-family:Inter,system-ui,sans-serif;color:#EEEEEE;background:#111111">
+
+<aside style="flex:1 1 520px;min-width:0;box-sizing:border-box;background:#18181B;color:#EEEEEE;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;gap:48px">
+<div style="font-family:Inter,system-ui,sans-serif;font-size:24px;font-weight:700;letter-spacing:-0.01em;display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:8px;background:#FFE0C2;display:inline-block"></span>OrderFlow</div>
+<div style="display:flex;flex-direction:column;gap:24px;max-width:460px">
+<h2 style="margin:0;font-family:Inter,system-ui,sans-serif;font-size:44px;line-height:52px;font-weight:700;letter-spacing:-0.02em">Crie sua conta em um minuto.</h2>
+<p style="margin:0;font-size:18px;line-height:28px;color:#B4B4B4">Sem confirmação por e-mail: depois de criar a conta, você já entra e acompanha seus pedidos.</p>
+</div>
+<div style="font-size:13px;color:#B4B4B4">Desafio técnico · .NET, RabbitMQ e Next.js</div>
+</aside>
+
+<main style="flex:1 1 520px;min-width:0;box-sizing:border-box;padding:56px 32px;display:flex;align-items:center;justify-content:center">
+<div style="width:100%;max-width:400px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<h1 style="margin:0;font-family:Inter,system-ui,sans-serif;font-size:32px;line-height:40px;font-weight:600;letter-spacing:-0.01em">Criar conta</h1>
+<p style="margin:0;color:#B4B4B4">Preencha os dados abaixo. Todos os campos são obrigatórios.</p>
+</div>
+<form style="display:flex;flex-direction:column;gap:20px" onSubmit="{{ keep }}">
+<div style="display:flex;flex-direction:column;gap:6px">
+<label for="nome" style="font-size:14px;font-weight:500;line-height:20px">Nome</label>
+<input id="nome" type="text" autocomplete="name" style="height:44px;box-sizing:border-box;border:1px solid #6F675E;border-radius:8px;padding:0 12px;font:16px Inter,sans-serif;background:#191919;color:#EEEEEE">
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<label for="email" style="font-size:14px;font-weight:500;line-height:20px">E-mail</label>
+<input id="email" type="email" autocomplete="email" placeholder="voce@empresa.com" style="height:44px;box-sizing:border-box;border:1px solid #6F675E;border-radius:8px;padding:0 12px;font:16px Inter,sans-serif;background:#191919;color:#EEEEEE">
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<label for="senha" style="font-size:14px;font-weight:500;line-height:20px">Senha</label>
+<div style="position:relative">
+<input id="senha" type="{{ pwType }}" autocomplete="new-password" aria-describedby="dica" style="width:100%;height:44px;box-sizing:border-box;border:1px solid #6F675E;border-radius:8px;padding:0 84px 0 12px;font:16px Inter,sans-serif;background:#191919;color:#EEEEEE">
+<button type="button" onClick="{{ togglePw }}" style="position:absolute;right:4px;top:4px;height:36px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:#FFE0C2;font:600 14px Inter,sans-serif;cursor:pointer">{{ pwLabel }}</button>
+</div>
+<span id="dica" style="font-size:13px;line-height:18px;color:#B4B4B4">Use pelo menos 8 caracteres.</span>
+</div>
+<button type="submit" style="height:48px;border:0;border-radius:8px;background:#FFE0C2;color:#1A1512;font:600 16px Inter,sans-serif;cursor:pointer">Criar conta</button>
+</form>
+<p style="margin:0;text-align:center;color:#B4B4B4;font-size:15px">Já tem conta? <a href="Login.dc.html" style="font-weight:600">Entrar</a></p>
+</div>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const show = !!this.state.show;
+return {
+pwType: show ? 'text' : 'password',
+pwLabel: show ? 'Ocultar' : 'Mostrar',
+togglePw: () => this.setState({ show: !show }),
+keep: (e) => { if (e && e.preventDefault) e.preventDefault(); }
+};
+}
+}
+</script>
+</body>
+</html>

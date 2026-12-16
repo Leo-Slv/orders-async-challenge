@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Login</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+body{margin:0}
+a{color:#FFE0C2}a:hover{color:#FFD0A3}
+input:focus,button:focus-visible{outline:2px solid #FFE0C2;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:100%;min-height:900px;display:flex;flex-wrap:wrap;font-family:Inter,system-ui,sans-serif;color:#EEEEEE;background:#111111">
+
+<aside style="flex:1 1 520px;min-width:0;box-sizing:border-box;background:#18181B;color:#EEEEEE;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;gap:48px">
+<div style="font-family:Inter,system-ui,sans-serif;font-size:24px;font-weight:700;letter-spacing:-0.01em;display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:8px;background:#FFE0C2;display:inline-block"></span>OrderFlow</div>
+<div style="display:flex;flex-direction:column;gap:32px;max-width:460px">
+<h2 style="margin:0;font-family:Inter,system-ui,sans-serif;font-size:44px;line-height:52px;font-weight:700;letter-spacing:-0.02em">Cada pedido, do início ao fim.</h2>
+<p style="margin:0;font-size:18px;line-height:28px;color:#B4B4B4">Crie, acompanhe e finalize pedidos com atualização automática de status.</p>
+<ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+<li style="display:flex;align-items:center;gap:12px"><span style="display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:#33290E;color:#FCD34D;font-size:13px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pendente</span><span style="color:#B4B4B4;font-size:14px">O pedido entra na fila</span></li>
+<li style="display:flex;align-items:center;gap:12px"><span style="display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:#0F3138;color:#67E8F9;font-size:13px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.55"/></svg>Processando</span><span style="color:#B4B4B4;font-size:14px">O worker assume o trabalho</span></li>
+<li style="display:flex;align-items:center;gap:12px"><span style="display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:#0E2F26;color:#34D399;font-size:13px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Finalizado</span><span style="color:#B4B4B4;font-size:14px">A tela atualiza sozinha</span></li>
+</ol>
+</div>
+<div style="font-size:13px;color:#B4B4B4">Desafio técnico · .NET, RabbitMQ e Next.js</div>
+</aside>
+
+<main style="flex:1 1 520px;min-width:0;box-sizing:border-box;padding:56px 32px;display:flex;align-items:center;justify-content:center">
+<div style="width:100%;max-width:400px;display:flex;flex-direction:column;gap:32px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<h1 style="margin:0;font-family:Inter,system-ui,sans-serif;font-size:32px;line-height:40px;font-weight:600;letter-spacing:-0.01em">Entrar</h1>
+<p style="margin:0;color:#B4B4B4">Use seu e-mail e sua senha para ver os pedidos.</p>
+</div>
+<form style="display:flex;flex-direction:column;gap:20px" onSubmit="{{ keep }}">
+<div style="display:flex;flex-direction:column;gap:6px">
+<label for="email" style="font-size:14px;font-weight:500;line-height:20px">E-mail</label>
+<input id="email" type="email" autocomplete="email" placeholder="voce@empresa.com" style="height:44px;box-sizing:border-box;border:1px solid #6F675E;border-radius:8px;padding:0 12px;font:16px Inter,sans-serif;background:#191919;color:#EEEEEE">
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<label for="senha" style="font-size:14px;font-weight:500;line-height:20px">Senha</label>
+<div style="position:relative">
+<input id="senha" type="{{ pwType }}" autocomplete="current-password" style="width:100%;height:44px;box-sizing:border-box;border:1px solid #6F675E;border-radius:8px;padding:0 84px 0 12px;font:16px Inter,sans-serif;background:#191919;color:#EEEEEE">
+<button type="button" onClick="{{ togglePw }}" style="position:absolute;right:4px;top:4px;height:36px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:#FFE0C2;font:600 14px Inter,sans-serif;cursor:pointer">{{ pwLabel }}</button>
+</div>
+</div>
+<button type="submit" style="height:48px;border:0;border-radius:8px;background:#FFE0C2;color:#1A1512;font:600 16px Inter,sans-serif;cursor:pointer">Entrar</button>
+</form>
+<p style="margin:0;text-align:center;color:#B4B4B4;font-size:15px">Ainda não tem conta? <a href="Registro.dc.html" style="font-weight:600">Criar conta</a></p>
+</div>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const show = !!this.state.show;
+return {
+pwType: show ? 'text' : 'password',
+pwLabel: show ? 'Ocultar' : 'Mostrar',
+togglePw: () => this.setState({ show: !show }),
+keep: (e) => { if (e && e.preventDefault) e.preventDefault(); }
+};
+}
+}
+</script>
+</body>
+</html>

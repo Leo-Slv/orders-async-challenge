@@ -22,7 +22,7 @@ export function ErrorState({
     <div className="flex flex-col items-center gap-4 rounded-lg border bg-card px-4 py-12 text-center">
       <CircleAlert aria-hidden className="size-8 text-destructive" />
       <div key={failedRetries} role="alert" className="space-y-1">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="text-xl font-semibold">{title}</h2>
         <p className="text-sm text-muted-foreground">{message}</p>
       </div>
       <Button

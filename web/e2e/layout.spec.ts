@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, test, uniqueName } from './fixtures';
+import { expect, stubAssistant, test, uniqueName } from './fixtures';
 
 const longText = (prefix: string) =>
   uniqueName(prefix).replaceAll(' ', '-').padEnd(200, 'W');
@@ -41,8 +41,13 @@ async function expectNoHorizontalScroll(page: Page) {
   expect(content).toBeLessThanOrEqual(available);
 }
 
-for (const width of [320, 375, 768, 1280]) {
-  test(`every field is accessible at ${width} px, without horizontal scrolling`, async ({
+const CASES = [320, 375, 768, 1280, 1440].flatMap((width) => [
+  { width, assistant: false },
+  { width, assistant: true },
+]);
+
+for (const { width, assistant } of CASES) {
+  test(`every field is accessible at ${width} px ${assistant ? 'with' : 'without'} the assistant, without horizontal scrolling`, async ({
     page,
     api,
   }) => {
@@ -54,7 +59,15 @@ for (const width of [320, 375, 768, 1280]) {
       amount: 999_999_999.99,
     });
     await page.setViewportSize({ width, height: 800 });
+    await stubAssistant(page, assistant);
     await page.goto('/');
+    if (assistant) {
+      await expect(
+        width >= 1280
+          ? page.getByRole('complementary', { name: 'Assistente de IA' })
+          : page.getByRole('button', { name: 'Perguntar sobre os pedidos' }),
+      ).toBeVisible();
+    }
 
     const row = page.getByRole('row').filter({ hasText: customer });
     const shown = (text: string | RegExp) =>
@@ -93,5 +106,18 @@ for (const width of [320, 375, 768, 1280]) {
     await expect(page.getByText(customer, { exact: true })).toBeVisible();
     await expect(page.getByText(product, { exact: true })).toBeVisible();
     await expectNoHorizontalScroll(page);
+  });
+}
+
+for (const path of ['/login', '/register']) {
+  test(`${path} fits from 320 px on, with the form in view`, async ({
+    page,
+  }) => {
+    for (const width of [320, 375, 768, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 640 });
+      await page.goto(path);
+      await expect(page.getByLabel('E-mail')).toBeInViewport({ ratio: 1 });
+      await expectNoHorizontalScroll(page);
+    }
   });
 }

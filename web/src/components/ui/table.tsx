@@ -16,7 +16,7 @@ function TableHeader({ className, ...props }: ComponentProps<'thead'>) {
   return (
     <thead
       data-slot="table-header"
-      className={cn('[&_tr]:border-b', className)}
+      className={cn('bg-muted', className)}
       {...props}
     />
   );
@@ -26,7 +26,7 @@ function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn('[&_tr:last-child]:border-0', className)}
+      className={cn('[&_tr]:border-t', className)}
       {...props}
     />
   );
@@ -36,7 +36,7 @@ function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   return (
     <tr
       data-slot="table-row"
-      className={cn('border-b hover:bg-muted', className)}
+      className={cn('hover:bg-accent', className)}
       {...props}
     />
   );
@@ -48,7 +48,7 @@ function TableHead({ className, ...props }: ComponentProps<'th'>) {
       scope="col"
       data-slot="table-head"
       className={cn(
-        'h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-muted-foreground',
+        'h-11 px-3 text-left align-middle text-[0.8125rem] font-semibold whitespace-nowrap text-muted-foreground',
         className,
       )}
       {...props}
@@ -60,7 +60,7 @@ function TableCell({ className, ...props }: ComponentProps<'td'>) {
   return (
     <td
       data-slot="table-cell"
-      className={cn('p-2 align-middle', className)}
+      className={cn('h-14 px-3 py-2 align-middle', className)}
       {...props}
     />
   );

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Guia de estilo do OrderFlow</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1280px;min-height:2200px;box-sizing:border-box;padding:56px;background:#111111;color:#EEEEEE;font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:24px;display:flex;flex-direction:column;gap:48px">
+
+<header style="display:flex;flex-direction:column;gap:12px">
+<div style="font-family:'JetBrains Mono',monospace;font-size:13px;color:#FFE0C2;font-weight:500">OrderFlow · Referência visual v2 · tema Caffeine</div>
+<h1 style="margin:0;font-family:Inter,system-ui,sans-serif;font-size:44px;line-height:52px;font-weight:700;letter-spacing:-0.02em">Guia de estilo</h1>
+<p style="margin:0;max-width:720px;color:#B4B4B4">Visual escuro e quente: superfícies grafite, traços finos de 1px e destaque areia. Cor só onde há significado: ação principal e status. Números em fonte monoespaçada.</p>
+</header>
+
+<section style="display:flex;flex-direction:column;gap:20px">
+<h2 style="margin:0;font-family:Inter,system-ui,sans-serif;font-size:24px;line-height:32px;font-weight:600">Cores</h2><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px"><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#111111;border:1px solid #2B2926;box-sizing:border-box;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Página</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#111111 · fundo</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#191919;border:1px solid #2B2926;box-sizing:border-box;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Superfície</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#191919 · áreas</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#18181B;border:1px solid #2B2926;box-sizing:border-box;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Painel</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#18181B · lateral, chat</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#27272A;border:1px solid #2B2926;box-sizing:border-box;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Seleção</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#27272A · linha ativa</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#2B2926;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Divisória</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#2B2926 · traço 1px</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#6F675E;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Contorno</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#6F675E · campos</div></div></div><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px"><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#EEEEEE;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Texto</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#EEEEEE</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#B4B4B4;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Apoio</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#B4B4B4 · texto 2º</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#FFE0C2;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Destaque</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#FFE0C2 · ação</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#FFD0A3;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Destaque (hover)</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#FFD0A3</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#1A1512;border:1px solid #2B2926;box-sizing:border-box;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Sobre destaque</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#1A1512 · texto</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#695E54;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Café</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#695E54 · tracejado</div></div></div><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px"><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#33290E;display:flex;align-items:center;justify-content:center;color:#FCD34D;font-weight:600">Aa</div><div style="font-size:14px;font-weight:600;line-height:20px">Pendente</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#33290E / #FCD34D</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#0F3138;display:flex;align-items:center;justify-content:center;color:#67E8F9;font-weight:600">Aa</div><div style="font-size:14px;font-weight:600;line-height:20px">Processando</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#0F3138 / #67E8F9</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#0E2F26;display:flex;align-items:center;justify-content:center;color:#34D399;font-weight:600">Aa</div><div style="font-size:14px;font-weight:600;line-height:20px">Finalizado</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#0E2F26 / #34D399</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#3A1618;display:flex;align-items:center;justify-content:center;color:#F87171;font-weight:600">Aa</div><div style="font-size:14px;font-weight:600;line-height:20px">Erro</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#3A1618 / #F87171</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#232326;border:1px solid #2B2926;box-sizing:border-box;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Elevado</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#232326 · balões</div></div><div style="display:flex;flex-direction:column;gap:8px"><div style="height:72px;border-radius:8px;background:#000000;border:1px solid #2B2926;box-sizing:border-box;"></div><div style="font-size:14px;font-weight:600;line-height:20px">Fundo do modal</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B4B4B4">#0A0A0A · 70%</div></div></div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:20px">
+<h2 style="margin:0;font-family:Inter,system-ui,sans-serif;font-size:24px;line-height:32px;font-weight:600">Tipografia</h2>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px">
+<div style="background:#191919;border:1px solid #2B2926;border-radius:8px;padding:24px;display:flex;flex-direction:column;gap:6px">
+<div style="font-family:Inter,system-ui,sans-serif;font-size:56px;line-height:60px;font-weight:700">Aa</div>
+<div style="font-weight:600">Inter · interface e títulos</div>
+<div style="font-size:14px;line-height:20px;color:#B4B4B4">Pesos 400, 500 e 600. Fonte de sistema, neutra e compacta, como na referência.</div>
+</div>
+<div style="background:#191919;border:1px solid #2B2926;border-radius:8px;padding:24px;display:flex;flex-direction:column;gap:6px">
+<div style="font-family:'JetBrains Mono',monospace;font-size:56px;line-height:60px;font-weight:700">Aa</div>
+<div style="font-weight:600">JetBrains Mono · números e códigos</div>
+<div style="font-size:14px;line-height:20px;color:#B4B4B4">Valores em R$, quantidades e códigos de pedido. Peso 500 a 700.</div>
+</div>
+</div>
+<div style="background:#191919;border:1px solid #2B2926;border-radius:8px;padding:8px 24px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #2B2926"><div style="width:140px;font-size:13px;color:#B4B4B4;font-family:'JetBrains Mono',monospace">Título 1 · 32/40</div><div style="font-family:Inter,system-ui,sans-serif;font-size:32px;line-height:40px;font-weight:600;letter-spacing:-0.01em">Pedidos</div></div>
+<div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #2B2926"><div style="width:140px;font-size:13px;color:#B4B4B4;font-family:'JetBrains Mono',monospace">Título 2 · 20/28</div><div style="font-family:Inter,system-ui,sans-serif;font-size:20px;line-height:28px;font-weight:600">Linha do tempo</div></div>
+<div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #2B2926"><div style="width:140px;font-size:13px;color:#B4B4B4;font-family:'JetBrains Mono',monospace">Corpo · 16/24</div><div>Pedido de Marina Costa criado, no valor de R$ 1.250,00.</div></div>
+<div style="display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid #2B2926"><div style="width:140px;font-size:13px;color:#B4B4B4;font-family:'JetBrains Mono',monospace">Tabela · 14/20</div><div style="font-size:14px;line-height:20px">Notebook Pro 14 polegadas</div></div>
+<div style="display:flex;align-items:baseline;gap:24px;padding:14px 0"><div style="width:140px;font-size:13px;color:#B4B4B4;font-family:'JetBrains Mono',monospace">Legenda · 12/16</div><div style="font-size:12px;line-height:16px;color:#B4B4B4">Última atualização às 14:32</div></div>
+</div>
+</section>
+
+<section style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px">
+<div style="display:flex;flex-direction:column;gap:20px">
+<h2 style="margin:0;font-family:Inter,system-ui,sans-serif;font-size:24px;line-height:32px;font-weight:600">Espaçamento</h2>
+<div style="background:#191919;border:1px solid #2B2926;border-radius:8px;padding:24px;display:flex;align-items:flex-end;gap:20px">
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:4px;height:4px;background:#FFE0C2"></div><span style="font-size:12px;color:#B4B4B4">4</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:8px;height:8px;background:#FFE0C2"></div><span style="font-size:12px;color:#B4B4B4">8</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:12px;height:12px;background:#FFE0C2"></div><span style="font-size:12px;color:#B4B4B4">12</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:16px;height:16px;background:#FFE0C2"></div><span style="font-size:12px;color:#B4B4B4">16</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:24px;height:24px;background:#FFE0C2"></div><span style="font-size:12px;color:#B4B4B4">24</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:32px;height:32px;background:#FFE0C2"></div><span style="font-size:12px;color:#B4B4B4">32</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:48px;height:48px;background:#FFE0C2"></div><span style="font-size:12px;color:#B4B4B4">48</span></div>
+</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:20px">
+<h2 style="margin:0;font-family:Inter,system-ui,sans-serif;font-size:24px;line-height:32px;font-weight:600">Raios, traço e elevação</h2>
+<div style="background:#191919;border:1px solid #2B2926;border-radius:8px;padding:24px;display:flex;align-items:flex-end;gap:20px">
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:56px;height:56px;border:2px solid #FFE0C2;border-radius:8px;box-sizing:border-box"></div><span style="font-size:12px;color:#B4B4B4">8 · campos e cartões</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:56px;height:56px;border:1px dashed #695E54;border-radius:8px;box-sizing:border-box"></div><span style="font-size:12px;color:#B4B4B4">1px tracejado</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:56px;height:56px;border:2px solid #FFE0C2;border-radius:12px;box-sizing:border-box"></div><span style="font-size:12px;color:#B4B4B4">12 · modais</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:56px;height:28px;border:2px solid #FFE0C2;border-radius:999px;box-sizing:border-box"></div><span style="font-size:12px;color:#B4B4B4">pílula</span></div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:56px;height:56px;background:#191919;border-radius:8px;box-shadow:0 24px 48px rgba(0,0,0,.6)"></div><span style="font-size:12px;color:#B4B4B4">sombra modal</span></div>
+</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:20px">
+<h2 style="margin:0;font-family:Inter,system-ui,sans-serif;font-size:24px;line-height:32px;font-weight:600">Componentes</h2>
+<div style="background:#191919;border:1px solid #2B2926;border-radius:8px;padding:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px">
+
+<div style="display:flex;flex-direction:column;gap:20px">
+<div style="font-size:13px;color:#B4B4B4;font-family:'JetBrains Mono',monospace">Botões · altura 44</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<button style="height:44px;padding:0 20px;border:0;border-radius:8px;background:#FFE0C2;color:#1A1512;font:600 15px Inter,sans-serif">Criar pedido</button>
+<button style="height:44px;padding:0 20px;border:1px solid #6F675E;border-radius:8px;background:#191919;color:#EEEEEE;font:600 15px Inter,sans-serif">Cancelar</button>
+<button style="height:44px;padding:0 20px;border:0;border-radius:8px;background:#2B2926;color:#B4B4B4;font:600 15px Inter,sans-serif" disabled>Criando…</button>
+</div>
+<div style="font-size:13px;color:#B4B4B4;font-family:'JetBrains Mono',monospace">Campo · padrão e com erro</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<label style="font-size:14px;font-weight:500;line-height:20px">Cliente</label>
+<input style="height:44px;box-sizing:border-box;border:1px solid #6F675E;border-radius:8px;padding:0 12px;font:16px Inter,sans-serif;background:#191919;color:#EEEEEE" value="Marina Costa">
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<label style="font-size:14px;font-weight:500;line-height:20px">Produto</label>
+<input style="height:44px;box-sizing:border-box;border:2px solid #F87171;border-radius:8px;padding:0 12px;font:16px Inter,sans-serif;background:#191919;color:#EEEEEE" value="">
+<span style="font-size:14px;line-height:20px;color:#F87171">O produto não pode ficar em branco.</span>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:20px">
+<div style="font-size:13px;color:#B4B4B4;font-family:'JetBrains Mono',monospace">Status · ícone + texto, nunca só cor</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<span style="display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:#33290E;color:#FCD34D;font-size:13px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pendente</span>
+<span style="display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:#0F3138;color:#67E8F9;font-size:13px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.55"/></svg>Processando</span>
+<span style="display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:#0E2F26;color:#34D399;font-size:13px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Finalizado</span>
+</div>
+<div style="font-size:13px;color:#B4B4B4;font-family:'JetBrains Mono',monospace">Avisos</div>
+<div style="border:1px solid #34D399;background:#0E2F26;color:#34D399;border-radius:8px;padding:10px 14px;font-size:14px;line-height:20px">Pedido de Marina Costa criado, no valor de R$ 1.250,00. <b style="text-decoration:underline">Ver pedido</b></div>
+<div style="border:1px solid #F87171;background:#3A1618;color:#F87171;border-radius:8px;padding:10px 14px;font-size:14px;line-height:20px">Não foi possível criar o pedido. Tente novamente.</div>
+<div style="display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;color:#B4B4B4"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFE0C2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>Atualização em tempo real ativa. Última atualização às 14:32.</div>
+</div>
+
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2200}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

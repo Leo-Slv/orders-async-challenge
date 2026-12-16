@@ -7,7 +7,7 @@ function Badge({ className, ...props }: ComponentProps<'span'>) {
     <span
       data-slot="badge"
       className={cn(
-        'inline-flex w-fit shrink-0 items-center justify-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap [&>svg]:size-3',
+        'inline-flex h-7 w-fit shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-semibold whitespace-nowrap [&>svg]:size-3.5',
         className,
       )}
       {...props}

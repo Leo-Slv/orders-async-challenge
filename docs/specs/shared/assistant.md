@@ -99,6 +99,9 @@ esgotado.
 
 ## Interface
 
+> A [fase 8](../web/design.md) substituiu o diálogo por um painel lateral, com gaveta em janelas
+> estreitas. As demais regras continuam valendo.
+
 - Um botão "Perguntar sobre os pedidos" na tela de pedidos abre um diálogo com o campo de pergunta
   e os quatro exemplos do enunciado, que preenchem o campo com um clique.
 - O botão só aparece depois que a API confirma a disponibilidade. Sem chave, ou se a verificação

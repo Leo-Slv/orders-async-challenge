@@ -1,9 +1,12 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type ComponentProps, useEffect, useRef } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { Notice } from '@/components/notice';
+import { TextField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,8 +14,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { getErrorMessage } from '@/features/errors/lib/error-message';
 import { ApiError, wasRefused } from '@/lib/http/api-error';
 
@@ -104,8 +105,12 @@ export function CreateOrderDialog({
           onReturnFocus();
         }}
       >
-        <DialogTitle>Novo pedido</DialogTitle>
-        <DialogDescription>Todos os campos são obrigatórios.</DialogDescription>
+        <div>
+          <DialogTitle>Novo pedido</DialogTitle>
+          <DialogDescription>
+            Todos os campos são obrigatórios.
+          </DialogDescription>
+        </div>
         <form
           noValidate
           className="grid gap-4"
@@ -142,14 +147,9 @@ export function CreateOrderDialog({
             })}
           />
           {failureMessage && (
-            <p
-              ref={failure}
-              role="alert"
-              tabIndex={-1}
-              className="rounded-md border border-destructive p-3 text-sm text-destructive"
-            >
+            <Notice ref={failure} variant="error" role="alert" tabIndex={-1}>
               {failureMessage}
-            </p>
+            </Notice>
           )}
           <div className="flex flex-wrap justify-end gap-2">
             <Button
@@ -160,41 +160,18 @@ export function CreateOrderDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={creation.isPending}>
+              {creation.isPending && (
+                <LoaderCircle
+                  aria-hidden
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              )}
               {creation.isPending ? 'Criando…' : 'Criar pedido'}
             </Button>
           </div>
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-interface TextFieldProps extends ComponentProps<'input'> {
-  id: string;
-  label: string;
-  error?: string;
-}
-
-function TextField({ id, label, error, ...props }: TextFieldProps) {
-  const errorId = `${id}-error`;
-
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        autoComplete="off"
-        aria-required
-        aria-invalid={error !== undefined}
-        aria-describedby={error ? errorId : undefined}
-        {...props}
-      />
-      {error && (
-        <p id={errorId} className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }
 
