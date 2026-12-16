@@ -224,6 +224,7 @@ a move é o próprio broker, e o motivo aparece em `x-last-death-reason` como
 | [0011](docs/adr/0011-entrega-das-mudancas-de-status-ao-navegador.md) | Entrega das mudanças de status ao navegador |
 | [0012](docs/adr/0012-tracing-com-opentelemetry-e-contexto-na-outbox.md) | Tracing com OpenTelemetry e contexto na outbox |
 | [0013](docs/adr/0013-openai-como-provedor-do-assistente.md) | OpenAI como provedor do assistente |
+| [0014](docs/adr/0014-autenticacao-com-jwt-e-refresh-token-rotacionado.md) | Autenticação com JWT e refresh token rotacionado |
 
 ### Testes e observabilidade
 

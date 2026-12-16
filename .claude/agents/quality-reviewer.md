@@ -420,7 +420,10 @@ se apenas o diff foi analisado.
 Verifique também consultas parametrizadas, validação de entradas,
 desserialização segura e renderização segura de respostas da IA.
 
-Não exija autenticação ou autorização como requisito adicional.
+Autenticação não é exigência do enunciado: é uma decisão do projeto.
+Quando estiver no escopo da fase, revise-a conforme o ADR 0014 e a spec.
+Não exija confirmação de e-mail, recuperação de senha, perfis e
+permissões ou login social.
 
 ## Execução de verificações
 

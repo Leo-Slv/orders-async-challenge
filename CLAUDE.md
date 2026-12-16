@@ -14,9 +14,15 @@ Consulte-os somente para leitura em `../refs/OrderCore` e
 `../refs/Marfim`; nunca os altere nem versione seu conteúdo.
 Em caso de conflito, prevalece o enunciado.
 
-Não introduza autenticação, pagamentos, Stripe, catálogo, estoque,
-gestão de clientes, e-mails, auditoria, carrinho, painel admin ou BFF.
+Não introduza pagamentos, Stripe, catálogo, estoque, gestão de clientes,
+e-mails, auditoria, carrinho, painel admin ou BFF.
 Cliente e produto são atributos do pedido, não módulos independentes.
+
+A autenticação se limita a registro e login com JWT (ADR 0014).
+Não introduza confirmação de e-mail, recuperação de senha, perfis e
+permissões ou login social.
+Usuário é uma entidade de autenticação, não um módulo de gestão de
+clientes, e os pedidos não têm vínculo com ele.
 
 Priorize simplicidade, confiabilidade e facilidade de execução.
 

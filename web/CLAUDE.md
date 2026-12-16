@@ -15,8 +15,9 @@ O back-end é a autoridade sobre pedidos, status e resultados analíticos.
 - Vitest com Testing Library para testes unitários e de componentes.
 - Playwright para testes end-to-end (script `test:e2e`).
 
-Referência somente leitura: `../refs/Marfim`. Não traga autenticação,
-BFF, carrinho, pagamentos ou painel admin.
+Referência somente leitura: `../refs/Marfim`. Não traga BFF, carrinho,
+pagamentos ou painel admin. A autenticação segue o ADR 0014, não a do
+Marfim.
 
 Antes de utilizar APIs do Next.js, consulte a documentação da versão
 instalada. Não presuma compatibilidade com versões anteriores.

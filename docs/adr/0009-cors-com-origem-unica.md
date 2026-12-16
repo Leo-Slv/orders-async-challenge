@@ -2,7 +2,8 @@
 
 ## Status
 
-Aceito em 2026-12-15.
+Aceito em 2026-12-15. Substituído em parte pelo
+[ADR 0014](0014-autenticacao-com-jwt-e-refresh-token-rotacionado.md), quanto às credenciais.
 
 ## Contexto
 
