@@ -1,22 +1,7 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, type OrdersApi, test, uniqueName } from './fixtures';
-
-const WCAG_A_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-async function expectNoViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(WCAG_A_AA)
-    .analyze();
-
-  expect(
-    violations.map(({ id, nodes }) => ({
-      id,
-      targets: nodes.map((node) => node.target),
-    })),
-  ).toEqual([]);
-}
+import { expectNoViolations } from './axe';
+import { API_URL, expect, type OrdersApi, test, uniqueName } from './fixtures';
 
 async function openList(page: Page, api: OrdersApi) {
   const order = await api.create();
@@ -101,6 +86,10 @@ test('an order can be created and opened only with the keyboard', async ({
     await expect(target).toHaveCSS('outline-style', 'solid');
   }
 
+  // With a key, the assistant adds a button to the sequence.
+  await page.route(`${API_URL}/assistant`, (route) =>
+    route.fulfill({ json: { available: false } }),
+  );
   await page.goto('/');
   await tabTo(page.getByRole('link', { name: 'OrderFlow' }));
   await tabTo(page.getByRole('link', { name: 'Documentação da API' }));

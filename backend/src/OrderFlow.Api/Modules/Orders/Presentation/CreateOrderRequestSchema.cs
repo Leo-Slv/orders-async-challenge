@@ -9,7 +9,7 @@ namespace OrderFlow.Api.Modules.Orders.Presentation;
 /// <summary>Documents the request body, whose types and limits the generator cannot infer.</summary>
 internal static class CreateOrderRequestSchema
 {
-    public static void AddCreateOrderRequest(this OpenApiOptions options)
+    public static OpenApiOptions AddCreateOrderRequest(this OpenApiOptions options)
     {
         options.AddSchemaTransformer((schema, context, _) =>
         {
@@ -21,8 +21,8 @@ internal static class CreateOrderRequestSchema
             return Task.CompletedTask;
         });
 
-        // The action accepts a missing body only to answer it with 400, so the generator takes it as optional.
-        options.AddOperationTransformer((operation, _, _) =>
+        // The actions accept a missing body only to answer it with 400, so the generator takes it as optional.
+        return options.AddOperationTransformer((operation, _, _) =>
         {
             if (operation.RequestBody is OpenApiRequestBody body)
             {

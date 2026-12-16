@@ -1,0 +1,28 @@
+{
+  "answer": "Resposta escrita pelo modelo.",
+  "data": [
+    {
+      "query": "CreatedOrders",
+      "period": "Today",
+      "count": 2
+    },
+    {
+      "query": "OrdersByStatus",
+      "pending": 1,
+      "processing": 0,
+      "completed": 1
+    },
+    {
+      "query": "ApprovalTime",
+      "period": "ThisMonth",
+      "count": 1,
+      "averageSeconds": 5.25
+    },
+    {
+      "query": "CompletedTotal",
+      "period": "AllTime",
+      "count": 1,
+      "total": 199.90
+    }
+  ]
+}

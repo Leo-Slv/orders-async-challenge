@@ -13,10 +13,13 @@ internal sealed class OrdersApi : IAsyncDisposable
 {
     private readonly ApiFactory _factory;
 
-    private OrdersApi(string connectionString, Action<IServiceCollection>? replaceServices)
+    private OrdersApi(
+        string connectionString,
+        Action<IServiceCollection>? replaceServices,
+        (string Name, string Value)[] settings)
     {
         _factory = new ApiFactory(
-            postgresPort: 1, rabbitMqPort: 1, ("ConnectionStrings:OrderFlow", connectionString))
+            postgresPort: 1, rabbitMqPort: 1, [("ConnectionStrings:OrderFlow", connectionString), .. settings])
         {
             ReplaceServices = replaceServices,
         };
@@ -32,8 +35,9 @@ internal sealed class OrdersApi : IAsyncDisposable
 
     public static async Task<OrdersApi> StartAsync(
         PostgresServer postgres,
-        Action<IServiceCollection>? replaceServices = null) =>
-        new(await postgres.CreateMigratedDatabaseAsync(), replaceServices);
+        Action<IServiceCollection>? replaceServices = null,
+        params (string Name, string Value)[] settings) =>
+        new(await postgres.CreateMigratedDatabaseAsync(), replaceServices, settings);
 
     public AsyncServiceScope CreateScope() => _factory.Services.CreateAsyncScope();
 

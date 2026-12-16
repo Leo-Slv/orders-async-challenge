@@ -1,4 +1,5 @@
 export const queryKeys = {
+  assistant: ['assistant'] as const,
   orders: {
     all: ['orders'] as const,
     list: ['orders', 'list'] as const,

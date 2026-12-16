@@ -171,10 +171,168 @@
           }
         }
       }
+    },
+    "/assistant": {
+      "get": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "Informa se o assistente está ativo",
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant/questions": {
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "Responde uma pergunta sobre os pedidos",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskQuestionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskQuestionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskQuestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway Timeout",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnswerResponse": {
+        "required": [
+          "answer",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueryResultResponse"
+            }
+          }
+        }
+      },
       "ApiProblem": {
         "required": [
           "code"
@@ -226,6 +384,35 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "AskQuestionRequest": {
+        "examples": [
+          {
+            "question": "Quantos pedidos temos hoje?"
+          }
+        ],
+        "required": [
+          "question"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      },
+      "AssistantResponse": {
+        "required": [
+          "available"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
           }
         }
       },
@@ -370,12 +557,154 @@
             "format": "date-time"
           }
         }
+      },
+      "Period": {
+        "enum": [
+          "Today",
+          "ThisMonth",
+          "AllTime"
+        ]
+      },
+      "QueryResultResponse": {
+        "required": [
+          "query"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/QueryResultResponseCreatedOrdersResponse"
+          },
+          {
+            "$ref": "#/components/schemas/QueryResultResponseOrdersByStatusResponse"
+          },
+          {
+            "$ref": "#/components/schemas/QueryResultResponseApprovalTimeResponse"
+          },
+          {
+            "$ref": "#/components/schemas/QueryResultResponseCompletedTotalResponse"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "query",
+          "mapping": {
+            "CreatedOrders": "#/components/schemas/QueryResultResponseCreatedOrdersResponse",
+            "OrdersByStatus": "#/components/schemas/QueryResultResponseOrdersByStatusResponse",
+            "ApprovalTime": "#/components/schemas/QueryResultResponseApprovalTimeResponse",
+            "CompletedTotal": "#/components/schemas/QueryResultResponseCompletedTotalResponse"
+          }
+        }
+      },
+      "QueryResultResponseApprovalTimeResponse": {
+        "required": [
+          "period",
+          "count",
+          "averageSeconds"
+        ],
+        "properties": {
+          "query": {
+            "enum": [
+              "ApprovalTime"
+            ],
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageSeconds": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "QueryResultResponseCompletedTotalResponse": {
+        "required": [
+          "period",
+          "count",
+          "total"
+        ],
+        "properties": {
+          "query": {
+            "enum": [
+              "CompletedTotal"
+            ],
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "QueryResultResponseCreatedOrdersResponse": {
+        "required": [
+          "period",
+          "count"
+        ],
+        "properties": {
+          "query": {
+            "enum": [
+              "CreatedOrders"
+            ],
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "QueryResultResponseOrdersByStatusResponse": {
+        "required": [
+          "pending",
+          "processing",
+          "completed"
+        ],
+        "properties": {
+          "query": {
+            "enum": [
+              "OrdersByStatus"
+            ],
+            "type": "string"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "processing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       }
     }
   },
   "tags": [
     {
       "name": "Orders"
+    },
+    {
+      "name": "Assistant"
     }
   ]
 }

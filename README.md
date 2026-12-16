@@ -3,9 +3,8 @@
 Sistema de pedidos com processamento assíncrono: a API registra o pedido, um
 worker o processa via RabbitMQ e a tela acompanha o status.
 
-> Em construção. O fluxo completo funciona no navegador: criar, listar e detalhar
-> pedidos e acompanhar o status em tempo real até Finalizado. O assistente de IA
-> ainda não existe.
+Também é possível fazer perguntas sobre os pedidos a um assistente de IA, que é
+opcional.
 
 ## Como rodar
 
@@ -148,6 +147,7 @@ Erros usam ProblemDetails com um `code` estável, como `validation_error` ou
 flowchart LR
     browser[Navegador<br/>telas do Next.js] -->|cria e consulta pedidos| api[Api]
     api -.->|aviso de mudança<br/>SignalR| browser
+    api -.->|pergunta e totais<br/>só com chave de IA| openai[OpenAI]
     api -->|pedido, histórico e outbox<br/>em uma transação| db[(PostgreSQL)]
     db -->|mensagens pendentes| relay[Relay]
     relay -->|OrderCreated| queue[[Fila de pedidos]]
@@ -219,6 +219,7 @@ a move é o próprio broker, e o motivo aparece em `x-last-death-reason` como
 | [0010](docs/adr/0010-base-do-front-end.md) | Base do front-end |
 | [0011](docs/adr/0011-entrega-das-mudancas-de-status-ao-navegador.md) | Entrega das mudanças de status ao navegador |
 | [0012](docs/adr/0012-tracing-com-opentelemetry-e-contexto-na-outbox.md) | Tracing com OpenTelemetry e contexto na outbox |
+| [0013](docs/adr/0013-openai-como-provedor-do-assistente.md) | OpenAI como provedor do assistente |
 
 ### Testes e observabilidade
 
@@ -227,6 +228,13 @@ a move é o próprio broker, e o motivo aparece em `x-last-death-reason` como
 | OpenTelemetry e Jaeger | padrão aberto, com suporte nativo no ASP.NET Core, no Npgsql e no cliente RabbitMQ |
 | Testcontainers | PostgreSQL e RabbitMQ reais, criados e descartados a cada execução |
 | Golden tests | respostas, mensagens, avisos e OpenAPI comparados com arquivos aprovados à mão; o front-end valida seus contratos com eles |
+
+### Assistente de IA
+
+| Tecnologia | Por quê |
+| --- | --- |
+| OpenAI, modelo `gpt-5.4-mini` | modelo pequeno com suporte a ferramentas, que acertou as consultas na verificação; cada pergunta custa menos de US$ 0,001 |
+| SDK oficial `OpenAI` | contratos, novas tentativas e cancelamento prontos, isolados em um adapter da API |
 
 ### Front-end
 
@@ -290,7 +298,38 @@ O CI executa essas verificações e também sobe a stack completa.
 
 ## Assistente de IA (opcional)
 
-_A preencher: perguntas suportadas, ferramentas de consulta e como ativar._
+O assistente responde perguntas em linguagem natural sobre os pedidos. Para ativá-lo, crie uma
+chave na [plataforma da OpenAI](https://platform.openai.com/api-keys), coloque-a em
+`AI_API_KEY`, no `.env`, e atualize a API:
+
+```powershell
+docker compose up -d api
+```
+
+O botão **Perguntar sobre os pedidos** aparece na tela de pedidos. Sem chave, ele não existe, e
+todo o resto funciona igual.
+
+O modelo só interpreta a pergunta e redige a resposta. Os números vêm de quatro consultas fixas,
+executadas pela API no PostgreSQL; ele nunca escreve SQL:
+
+| Consulta | Períodos | Exemplo |
+| --- | --- | --- |
+| Pedidos criados | hoje, este mês ou todos | Quantos pedidos temos hoje? |
+| Pedidos por status | agora | Quantos pedidos estão pendentes? |
+| Tempo médio de aprovação | hoje, este mês ou todos | Qual o tempo médio para aprovar os pedidos? |
+| Valor total finalizado | hoje, este mês ou todos | Qual o valor total de pedidos finalizados este mês? |
+
+- A tela mostra os dados consultados abaixo do texto. Se os dois divergirem, valem os dados.
+- Uma pergunta fora dessas consultas, como a de um cliente ou a de ontem, recebe uma explicação do
+  que pode ser perguntado.
+- A OpenAI recebe a pergunta e os totais, nunca a lista de pedidos, clientes ou produtos.
+- Cada pergunta é cobrada do dono da chave: em média, US$ 0,0008 na verificação. O limite é de 10 por minuto, somando todos os usuários.
+- Se o assistente falhar, o log da API mostra o motivo, como `invalid_api_key` ou
+  `insufficient_quota`.
+
+Para usar outro modelo, informe `AI_MODEL`; o `gpt-6-luna`, por exemplo, tem preço menor, mas não
+foi verificado aqui. O contrato e os limites estão na
+[spec](docs/specs/shared/assistant.md).
 
 ## Estrutura do repositório
 

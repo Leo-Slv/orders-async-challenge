@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { formatCurrency, shortId } from './format';
+import { formatCurrency } from '@/lib/format-currency';
+
+import { shortId } from './format';
 
 describe.each(['UTC', 'Asia/Tokyo'])('in a browser at %s', (timeZone) => {
   it('formats instants in America/Sao_Paulo', async () => {
