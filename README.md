@@ -28,10 +28,15 @@ processamento.
 
 ![Detalhe de um pedido finalizado, com os horários de Pendente, Processando e Finalizado](docs/images/detalhe.png)
 
-**Trace do mesmo pedido, no Jaeger.** Da requisição na API aos avisos de mudança de status, passando
+**Trace do pedido acima, no Jaeger.** Da requisição na API aos avisos de mudança de status, passando
 pelo relay e pelo worker. Veja [como encontrar um trace](#trace-de-um-pedido).
 
 ![Trace com 17 etapas da API e do worker, em 5,4 segundos](docs/images/trace.png)
+
+**Filas no RabbitMQ, com vários pedidos criados de uma vez.** O worker processa 20 ao mesmo tempo
+(*Unacked*), e os demais esperam (*Ready*). Há filas separadas para novas tentativas, falhas e avisos.
+
+![Painel do RabbitMQ com sete filas; a de pedidos tem 20 mensagens em processamento e 20 em espera](docs/images/filas.png)
 
 ## Como rodar
 
