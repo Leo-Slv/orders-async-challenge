@@ -9,6 +9,7 @@ import {
 test('keeps the data while the network is down, and recovers without reloading', async ({
   page,
   context,
+  hub,
   api,
 }) => {
   const order = await api.create();
@@ -16,16 +17,19 @@ test('keeps the data while the network is down, and recovers without reloading',
   const row = page.getByRole('row').filter({ hasText: order.customer });
   const indicator = page.getByRole('status', { name: 'Atualização' });
   await expect(row).toBeVisible();
-  await expect(indicator).toHaveText('Atualização automática ativa.');
+  await expect(indicator).toHaveText('Atualização em tempo real ativa.');
 
+  // Without this, the page would only notice the lost connection after 15 seconds.
+  await hub.drop();
   await context.setOffline(true);
   // Up to 10 seconds between updates when every order is completed.
   await expect(indicator).toContainText('podem estar desatualizados');
   await expect(row).toBeVisible();
 
   const createdMeanwhile = await api.create();
+  hub.restore();
   await context.setOffline(false);
-  await expect(indicator).toHaveText('Atualização automática ativa.', {
+  await expect(indicator).toHaveText('Atualização em tempo real ativa.', {
     timeout: RECOVERY_TIMEOUT_MS,
   });
   await expect(
@@ -69,7 +73,7 @@ test('a failed creation keeps the values and is never sent again', async ({
 
   // The list recovers by itself, and the creation does not.
   await context.setOffline(false);
-  await expect(indicator).toHaveText('Atualização automática ativa.', {
+  await expect(indicator).toHaveText('Atualização em tempo real ativa.', {
     timeout: RECOVERY_TIMEOUT_MS,
   });
   expect(posts).toBe(1);
@@ -78,8 +82,11 @@ test('a failed creation keeps the values and is never sent again', async ({
 
 test('a retry that works moves the focus to the heading', async ({
   page,
+  hub,
   api,
 }) => {
+  // Connecting would read the list by itself, at the same time as the retry.
+  await hub.drop();
   const order = await api.create();
   await page.route(`${API_URL}/orders`, (route) => route.abort());
   await page.goto('/');

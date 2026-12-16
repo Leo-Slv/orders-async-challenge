@@ -12,13 +12,13 @@ import {
 import { routes } from '@/lib/routes';
 
 import { formatCurrency, formatDateTime, shortId } from '../lib/format';
-import { highlightFor, type TrackedOrder } from '../lib/status';
+import { highlightFor } from '../lib/status';
 import type { Order } from '../model/order';
 import { StatusBadge } from './status-badge';
 
 interface OrdersTableProps {
   orders: readonly Order[];
-  changes: readonly TrackedOrder[];
+  changedIds: ReadonlySet<string>;
   labelledBy: string;
 }
 
@@ -26,9 +26,11 @@ interface OrdersTableProps {
  * On narrow screens the secondary columns are hidden, and the first cell shows their data instead. Only
  * one of the two is displayed, so screen readers never find the same data twice.
  */
-export function OrdersTable({ orders, changes, labelledBy }: OrdersTableProps) {
-  const changedIds = new Set(changes.map((order) => order.id));
-
+export function OrdersTable({
+  orders,
+  changedIds,
+  labelledBy,
+}: OrdersTableProps) {
   return (
     <div className="rounded-lg border bg-card">
       <Table aria-labelledby={labelledBy} className="table-fixed">

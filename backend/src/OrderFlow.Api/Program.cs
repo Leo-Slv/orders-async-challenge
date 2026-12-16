@@ -5,6 +5,7 @@ using OrderFlow.Api.Cors;
 using OrderFlow.Api.Errors;
 using OrderFlow.Api.Health;
 using OrderFlow.Api.Modules.Orders.Presentation;
+using OrderFlow.Api.Modules.Orders.Presentation.Realtime;
 using OrderFlow.Core.Modules.Messaging;
 using OrderFlow.Core.Modules.Orders;
 using OrderFlow.Core.Shared.Postgres;
@@ -14,10 +15,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOrdersModule(builder.Configuration);
 builder.Services.AddMessagingModule(builder.Configuration);
+builder.Services.AddOrderRealtime();
 builder.Services.AddHealthChecks()
     .AddPostgresHealthCheck()
     // Without the broker the API can still accept and read orders.
-    .AddRabbitMqHealthCheck(HealthStatus.Degraded);
+    .AddRabbitMqHealthCheck(HealthStatus.Degraded)
+    .AddNotificationConsumerHealthCheck();
 builder.Services.AddWebOriginCors(builder.Configuration);
 builder.Services.AddErrorHandling();
 // The controllers read the first options; the OpenAPI document and UseErrorHandling read the second.
@@ -30,8 +33,10 @@ var app = builder.Build();
 // Before the error handling: without the CORS headers, the browser hides the error from the page.
 app.UseCors();
 app.UseErrorHandling();
+app.UseWebOriginCheck(OrderRealtime.Path);
 
 app.MapControllers();
+app.MapOrderRealtime();
 app.MapHealthEndpoints();
 app.MapOpenApi();
 // Scalar shows its own commercial tools and hosted services by default, some only on localhost.

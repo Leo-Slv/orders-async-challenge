@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,23 +64,35 @@ public sealed class OrdersGoldenTests(PostgresServer postgres)
 
     // Compared before it is stored: jsonb does not keep the text as written.
     [Fact]
-    public async Task Order_created_message()
-    {
-        var message = OutboxMessage.From(new OrderCreated(
-            MessageId: SequentialIds.At(2),
-            OrderId: SequentialIds.At(1),
-            OccurredAt: Now));
+    public Task Order_created_message() => MatchMessageAsync(new OrderCreated(
+        MessageId: SequentialIds.At(2),
+        OrderId: SequentialIds.At(1),
+        OccurredAt: Now));
 
-        await Golden.MatchAsync(JsonSerializer.Serialize(
-            new
-            {
-                message.Id,
-                message.CorrelationId,
-                message.EventType,
-                message.OccurredAt,
-                Payload = JsonNode.Parse(message.Payload),
-            },
-            JsonSerializerOptions.Web));
+    [Fact]
+    public Task Order_status_changed_message() => MatchMessageAsync(new OrderStatusChanged(
+        MessageId: SequentialIds.At(3),
+        OrderId: SequentialIds.At(1),
+        Status: "Processing",
+        Version: 2,
+        OccurredAt: Now));
+
+    private static async Task MatchMessageAsync(IntegrationEvent integrationEvent, [CallerMemberName] string name = "")
+    {
+        var message = OutboxMessage.From(integrationEvent);
+
+        await Golden.MatchAsync(
+            JsonSerializer.Serialize(
+                new
+                {
+                    message.Id,
+                    message.CorrelationId,
+                    message.EventType,
+                    message.OccurredAt,
+                    Payload = JsonNode.Parse(message.Payload),
+                },
+                JsonSerializerOptions.Web),
+            name);
     }
 
     private Task<OrdersApi> StartAsync() => OrdersApi.StartAsync(postgres, services => services

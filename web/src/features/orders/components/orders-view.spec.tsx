@@ -298,6 +298,24 @@ describe('status changes', () => {
     expect(rowOf('Maria Silva')).toHaveAttribute('data-highlight', 'odd');
   });
 
+  it('does not cut a highlight short when another order changes right after', async () => {
+    const other = { id: OTHER_ORDER_ID, customer: 'João Souza' };
+    answerWith(buildOrder(), buildOrder(other));
+    await renderView();
+    answerWith(buildOrder({ status: 'Processing' }), buildOrder(other));
+    await advance(2_000);
+    answerWith(
+      buildOrder({ status: 'Processing' }),
+      buildOrder({ ...other, status: 'Processing' }),
+    );
+    await advance(2_000);
+
+    // The same value, so the animation goes on instead of starting again.
+    expect(rowOf('Maria Silva')).toHaveAttribute('data-highlight', 'even');
+    expect(rowOf('João Souza')).toHaveAttribute('data-highlight', 'even');
+    expect(announcer()).toHaveTextContent('Pedido de João Souza: Processando');
+  });
+
   it('keeps the announcements available while the form is open', async () => {
     answerWith(buildOrder());
     await renderView();

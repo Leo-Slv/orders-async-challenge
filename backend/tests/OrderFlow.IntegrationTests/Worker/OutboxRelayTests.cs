@@ -13,29 +13,46 @@ public sealed class OutboxRelayTests(PostgresServer postgres, RabbitMqServer bro
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
+    private static readonly Guid FixedOrderId = Guid.Parse("0193c8f2-7a1e-7c3b-9d54-000000000001");
+
+    private static readonly DateTimeOffset FixedInstant =
+        new DateTimeOffset(2026, 12, 15, 13, 45, 30, TimeSpan.Zero).AddMicroseconds(123_456);
+
     [Fact]
-    public async Task Published_message_has_the_agreed_format()
+    public Task Order_created_is_published_in_the_agreed_format() => AssertPublishedFormatAsync(
+        new OrderCreated(Guid.Parse("0193c8f2-7a1e-7c3b-9d54-000000000002"), FixedOrderId, FixedInstant),
+        ProcessingEnvironment.RoutingKey,
+        golden: "Order_created_envelope");
+
+    [Fact]
+    public Task Order_status_changed_is_published_in_the_agreed_format() => AssertPublishedFormatAsync(
+        new OrderStatusChanged(
+            Guid.Parse("0193c8f2-7a1e-7c3b-9d54-000000000003"),
+            FixedOrderId,
+            Status: "Processing",
+            Version: 2,
+            FixedInstant),
+        "orders.order-status-changed",
+        golden: "Order_status_changed_envelope");
+
+    private async Task AssertPublishedFormatAsync(IntegrationEvent integrationEvent, string routingKey, string golden)
     {
         await using var environment = await ProcessingEnvironment.StartAsync(postgres, broker);
         var tap = await environment.TapEventsAsync();
-        var created = new OrderCreated(
-            MessageId: Guid.Parse("0193c8f2-7a1e-7c3b-9d54-000000000002"),
-            OrderId: Guid.Parse("0193c8f2-7a1e-7c3b-9d54-000000000001"),
-            OccurredAt: new DateTimeOffset(2026, 12, 15, 13, 45, 30, TimeSpan.Zero).AddMicroseconds(123_456));
         await using (var context = PostgresServer.CreateContext(environment.ConnectionString))
         {
-            context.Add(OutboxMessage.From(created));
+            context.Add(OutboxMessage.From(integrationEvent));
             await context.SaveChangesAsync(Cancellation);
         }
 
         await environment.StartWorkerAsync();
 
         var published = await TakeAsync(environment, tap);
-        await Golden.MatchAsync(Encoding.UTF8.GetString(published.Body.Span), "Order_created_envelope");
-        published.RoutingKey.Should().Be(ProcessingEnvironment.RoutingKey);
-        published.BasicProperties.MessageId.Should().Be(created.MessageId.ToString());
-        published.BasicProperties.CorrelationId.Should().Be(created.OrderId.ToString());
-        published.BasicProperties.Type.Should().Be("OrderCreated");
+        await Golden.MatchAsync(Encoding.UTF8.GetString(published.Body.Span), golden);
+        published.RoutingKey.Should().Be(routingKey);
+        published.BasicProperties.MessageId.Should().Be(integrationEvent.MessageId.ToString());
+        published.BasicProperties.CorrelationId.Should().Be(FixedOrderId.ToString());
+        published.BasicProperties.Type.Should().Be(integrationEvent.EventType);
         published.BasicProperties.ContentType.Should().Be("application/json");
         published.BasicProperties.Persistent.Should().BeTrue();
     }
@@ -87,6 +104,7 @@ public sealed class OutboxRelayTests(PostgresServer postgres, RabbitMqServer bro
         await channel.QueueDeleteAsync(Full, cancellationToken: Cancellation);
         await AssertPublishedAsync(environment, orderId);
         await environment.AssertProcessedOnceAsync(orderId);
+        await WaitForPendingAsync(environment, 0);
     }
 
     [Fact]
@@ -129,9 +147,17 @@ public sealed class OutboxRelayTests(PostgresServer postgres, RabbitMqServer bro
         await AssertPublishedAsync(environment, orderId);
         await environment.AssertProcessedOnceAsync(orderId);
         var messageId = (await environment.GetMessageIdAsync(orderId)).ToString();
-        (await TakeAsync(environment, tap)).BasicProperties.MessageId.Should().Be(messageId);
-        (await TakeAsync(environment, tap)).BasicProperties.MessageId.Should().Be(messageId);
-        (await environment.TakeAsync(tap)).Should().BeNull();
+        await WaitForPendingAsync(environment, 0);
+        var published = new List<(string? Type, string? MessageId)>();
+        while (await environment.TakeAsync(tap) is { } message)
+        {
+            published.Add((message.BasicProperties.Type, message.BasicProperties.MessageId));
+        }
+
+        published.Where(message => message.Type == "OrderCreated").Select(message => message.MessageId)
+            .Should().Equal(messageId, messageId);
+        published.Where(message => message.Type != "OrderCreated").Should()
+            .HaveCount(2).And.OnlyHaveUniqueItems().And.OnlyContain(message => message.Type == "OrderStatusChanged");
     }
 
     [Fact]
@@ -210,7 +236,8 @@ public sealed class OutboxRelayTests(PostgresServer postgres, RabbitMqServer bro
         // Two attempts also prove that the message is tried again.
         await Eventually.TrueAsync(
             async () => await environment.CountAsync(
-                "orders.outbox_messages", $"correlation_id = '{orderId}' AND publish_attempts >= 2") == 1,
+                "orders.outbox_messages",
+                $"{ProcessingEnvironment.OrderCreatedOf(orderId)} AND publish_attempts >= 2") == 1,
             "the relay must try again");
         (await environment.CountAsync("orders.outbox_messages", "published_at IS NOT NULL")).Should().Be(0);
     }
@@ -218,7 +245,8 @@ public sealed class OutboxRelayTests(PostgresServer postgres, RabbitMqServer bro
     private static Task AssertPublishedAsync(ProcessingEnvironment environment, Guid orderId) =>
         Eventually.TrueAsync(
             async () => await environment.CountAsync(
-                "orders.outbox_messages", $"correlation_id = '{orderId}' AND published_at IS NOT NULL") == 1,
+                "orders.outbox_messages",
+                $"{ProcessingEnvironment.OrderCreatedOf(orderId)} AND published_at IS NOT NULL") == 1,
             "the message must be marked as published");
 
     private static async Task<BasicGetResult> TakeAsync(ProcessingEnvironment environment, string queue)

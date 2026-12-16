@@ -1,5 +1,6 @@
 using OrderFlow.Core.Modules.Messaging.Contracts;
 using OrderFlow.Core.Modules.Orders.Application.Abstractions;
+using OrderFlow.Core.Modules.Orders.Contracts.IntegrationEvents;
 using OrderFlow.Core.Modules.Orders.Domain;
 
 namespace OrderFlow.Core.Modules.Orders.Application;
@@ -11,7 +12,9 @@ namespace OrderFlow.Core.Modules.Orders.Application;
 public sealed class CompleteOrderProcessingUseCase(
     IOrderRepository orders,
     IInbox inbox,
+    IOutbox outbox,
     IUnitOfWork unitOfWork,
+    IIdGenerator ids,
     TimeProvider clock)
 {
     /// <exception cref="ConcurrencyConflictException">Another delivery changed the order first.</exception>
@@ -38,6 +41,8 @@ public sealed class CompleteOrderProcessingUseCase(
         {
             order.Complete(now);
             orders.Update(order);
+            outbox.Enqueue(new OrderStatusChanged(
+                ids.Create(now), order.Id, order.Status.ToString(), order.Version, order.History[^1].OccurredAt));
         }
 
         inbox.Complete(OrderProcessing.ConsumerName, messageId, now);

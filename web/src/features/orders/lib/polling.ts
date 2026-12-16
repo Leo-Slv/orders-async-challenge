@@ -1,27 +1,55 @@
-import { ACTIVE_POLLING_MS, IDLE_POLLING_MS } from '@/lib/constants/polling';
+import {
+  ACTIVE_POLLING_MS,
+  CHECK_POLLING_MS,
+  IDLE_POLLING_MS,
+} from '@/lib/constants/polling';
 import { ApiError } from '@/lib/http/api-error';
 
 import type { Order } from '../model/order';
+import type { RealtimeStatus } from '../realtime/connection';
 
-interface OrderSnapshot {
-  data: Pick<Order, 'status'> | undefined;
+interface Snapshot<T> {
+  data: T | undefined;
   error: unknown;
 }
 
+type ListSnapshot = Snapshot<readonly Pick<Order, 'status'>[]>;
+type OrderSnapshot = Snapshot<Pick<Order, 'status'>>;
+
 export function listPollingInterval(
-  orders: readonly Pick<Order, 'status'>[] | undefined,
+  snapshot: ListSnapshot,
+  realtime: RealtimeStatus,
 ): number {
-  return orders?.some((order) => order.status !== 'Completed')
+  if (isCheckEnough(snapshot, realtime)) {
+    return CHECK_POLLING_MS;
+  }
+
+  return snapshot.data?.some((order) => order.status !== 'Completed')
     ? ACTIVE_POLLING_MS
     : IDLE_POLLING_MS;
 }
 
-export function orderPollingInterval(snapshot: OrderSnapshot): number | false {
+export function orderPollingInterval(
+  snapshot: OrderSnapshot,
+  realtime: RealtimeStatus,
+): number | false {
   if (isSettled(snapshot)) {
     return false;
   }
 
+  if (isCheckEnough(snapshot, realtime)) {
+    return CHECK_POLLING_MS;
+  }
+
   return snapshot.data ? ACTIVE_POLLING_MS : IDLE_POLLING_MS;
+}
+
+/** The messages say when to read again, but a reading that failed is repeated without waiting for one. */
+function isCheckEnough(
+  { data, error }: Snapshot<unknown>,
+  realtime: RealtimeStatus,
+): boolean {
+  return realtime === 'connected' && data !== undefined && !error;
 }
 
 /** A completed order never changes again, and one that was not found will not appear. */

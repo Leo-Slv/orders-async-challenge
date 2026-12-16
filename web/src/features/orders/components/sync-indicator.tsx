@@ -1,13 +1,19 @@
-import { CircleCheck, RefreshCw, TriangleAlert } from 'lucide-react';
+import { CircleCheck, RefreshCw, TriangleAlert, Zap } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
 import { formatTime } from '../lib/format';
+import type { RealtimeStatus } from '../realtime/connection';
 
-export type SyncState = 'active' | 'failed' | 'finished';
+export type SyncState = RealtimeStatus | 'failed' | 'finished';
 
 const STATES = {
-  active: { icon: RefreshCw, text: 'Atualização automática ativa.' },
+  connecting: { icon: RefreshCw, text: 'Atualização automática ativa.' },
+  connected: { icon: Zap, text: 'Atualização em tempo real ativa.' },
+  disconnected: {
+    icon: RefreshCw,
+    text: 'Tempo real indisponível. Os dados são consultados periodicamente.',
+  },
   failed: {
     icon: TriangleAlert,
     text: 'Não foi possível atualizar. Os dados podem estar desatualizados.',
@@ -38,8 +44,8 @@ export function SyncIndicator({ state, updatedAt }: SyncIndicatorProps) {
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
       <p>
         {/*
-          Only failures and recoveries are announced. The time changes at every polling cycle, and the
-          end of the updates comes with a status change, which is already announced.
+          Only failures, recoveries and changes of mode are announced. The time changes at every update, and
+          the end of the updates comes with a status change, which is already announced.
         */}
         <span role="status" aria-live="polite" aria-label="Atualização">
           {state !== 'finished' && text}

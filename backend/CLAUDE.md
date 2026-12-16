@@ -169,6 +169,8 @@ de extensão próprio da Api, em
 messaging-engineer. O Program.cs da Api apenas chama essa extensão.
 
 Utilize uma fila independente para notificações da API.
+Uma notificação que falha ou expira é descartada, sem retry, fila de
+falhas ou inbox: o estado está no banco (ADR 0011).
 Notifique somente mudanças persistidas, incluindo OrderId e Version.
 Não acesse o hub a partir do Worker ou dos use cases.
 
@@ -227,6 +229,8 @@ IA opcional não bloqueia readiness.
 
 - Unit: domínio, use cases, mappers e comportamentos isolados.
 - Integration: hosts reais e dependências reais via Testcontainers.
+  No máximo 4 testes por vez (`xunit.runner.json`): cada um cria as próprias
+  filas quorum, e muitas ao mesmo tempo derrubam a eleição de líder no broker.
 - Architecture: referências entre projetos, fronteiras de módulos e
   direção das dependências.
 - Golden: contratos e resultados determinísticos relevantes.

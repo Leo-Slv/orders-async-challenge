@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, test, uniqueName } from './fixtures';
+import { expect, type OrdersApi, test, uniqueName } from './fixtures';
 
 const WCAG_A_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -18,27 +18,47 @@ async function expectNoViolations(page: Page) {
   ).toEqual([]);
 }
 
-test('the list and the form have no WCAG A or AA violations', async ({
-  page,
-  context,
-  api,
-}) => {
+async function openList(page: Page, api: OrdersApi) {
   const order = await api.create();
   await page.goto('/');
   await expect(
     page.getByRole('row').filter({ hasText: order.customer }),
   ).toBeVisible();
-  await expectNoViolations(page);
+}
 
+// One state per test: each analysis goes through the whole list, which grows with every execution.
+test('the list has no WCAG A or AA violations', async ({ page, api }) => {
+  await openList(page, api);
+  await expectNoViolations(page);
+});
+
+test('the form has no WCAG A or AA violations', async ({ page, api }) => {
+  await openList(page, api);
   await page.getByRole('button', { name: 'Novo pedido' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expectNoViolations(page);
+});
 
+test('the form with errors has no WCAG A or AA violations', async ({
+  page,
+  api,
+}) => {
+  await openList(page, api);
+  await page.getByRole('button', { name: 'Novo pedido' }).click();
   await page.getByRole('button', { name: 'Criar pedido' }).click();
   await expect(page.getByText('Informe o valor.')).toBeVisible();
   await expectNoViolations(page);
+});
 
-  await page.getByRole('button', { name: 'Cancelar' }).click();
+test('the list with outdated data has no WCAG A or AA violations', async ({
+  page,
+  context,
+  hub,
+  api,
+}) => {
+  await openList(page, api);
+  // With the connection open, the next update could take 30 seconds.
+  await hub.drop();
   await context.setOffline(true);
   await expect(page.getByText('podem estar desatualizados')).toBeVisible();
   await expectNoViolations(page);

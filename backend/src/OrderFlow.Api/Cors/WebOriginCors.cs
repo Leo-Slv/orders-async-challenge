@@ -13,6 +13,8 @@ internal static class WebOriginCors
         // Read here, and not inside the options, so that an invalid value prevents the startup.
         var origin = ReadOrigin(configuration);
 
+        services.AddSingleton(new WebOrigin(origin));
+
         return services.AddCors(options => options.AddDefaultPolicy(policy =>
         {
             if (origin is not null)
@@ -22,6 +24,33 @@ internal static class WebOriginCors
                     .WithHeaders(HeaderNames.ContentType);
             }
         }));
+    }
+
+    /// <summary>
+    /// Refuses, with 403, the requests to the path that come from the pages of any other origin. CORS does not
+    /// protect WebSockets: the browser opens them to any address and leaves the check of the origin to the server.
+    /// </summary>
+    /// <remarks>
+    /// Clients that are not browsers send no origin and are accepted. <c>WebSocketOptions.AllowedOrigins</c> is
+    /// not used because, when empty, it accepts every origin.
+    /// </remarks>
+    public static IApplicationBuilder UseWebOriginCheck(this IApplicationBuilder app, PathString path)
+    {
+        var allowed = app.ApplicationServices.GetRequiredService<WebOrigin>().Value;
+
+        return app.Use((context, next) =>
+        {
+            var origin = context.Request.Headers.Origin;
+            if (!context.Request.Path.StartsWithSegments(path)
+                || origin.Count == 0
+                || (allowed is not null && origin == allowed))
+            {
+                return next(context);
+            }
+
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        });
     }
 
     private static string? ReadOrigin(IConfiguration configuration)
@@ -56,4 +85,7 @@ internal static class WebOriginCors
             && !value.Any(char.IsWhiteSpace)
             && value.AsSpan(schemeEnd + 3).IndexOfAny(@"/\?#@") < 0;
     }
+
+    /// <param name="Value">Already validated. Null when no origin is allowed.</param>
+    private sealed record WebOrigin(string? Value);
 }

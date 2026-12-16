@@ -13,10 +13,14 @@ public sealed class OrderProcessingTests(PostgresServer postgres)
     private static readonly Guid MessageId = Guid.Parse("0193c8f2-7a1e-7c3b-9d54-2f6a8e1b0c48");
     private static readonly DateTimeOffset Start = new(2026, 12, 15, 13, 45, 30, TimeSpan.Zero);
 
-    private static readonly StoredState Pending = new("Pending", Version: 1, "Pending", Inbox: 0);
-    private static readonly StoredState Processing = new("Processing", Version: 2, "Pending,Processing", Inbox: 0);
+    private static readonly StoredState Pending = new("Pending", Version: 1, "Pending", Inbox: 0, "OrderCreated");
+    private static readonly StoredState Processing =
+        new("Processing", Version: 2, "Pending,Processing", Inbox: 0, "OrderCreated,Processing 2");
     private static readonly StoredState Completed =
-        new("Completed", Version: 3, "Pending,Processing,Completed", Inbox: 1);
+        new("Completed", Version: 3, "Pending,Processing,Completed", Inbox: 1, "OrderCreated,Processing 2,Completed 3");
+
+    // Reached without the use cases, so there are no events of the changes.
+    private static readonly StoredState CompletedWithoutEvents = Completed with { Events = "OrderCreated" };
 
     private readonly FixedClock _clock = new(Start);
 
@@ -50,12 +54,12 @@ public sealed class OrderProcessingTests(PostgresServer postgres)
         await using var api = await StartApiAsync();
         var id = await CreateAsync(api);
         await api.ProcessOrderAsync(id, Start, Start.AddSeconds(5));
-        (await ReadStateAsync(api)).Should().Be(Completed with { Inbox = 0 });
+        (await ReadStateAsync(api)).Should().Be(CompletedWithoutEvents with { Inbox = 0 });
 
         (await StartAsync(api, id)).Should().Be(InProgress(seconds: 0));
         (await CompleteAsync(api, id)).Should().Be(CompleteOrderProcessingResult.Completed);
 
-        (await ReadStateAsync(api)).Should().Be(Completed);
+        (await ReadStateAsync(api)).Should().Be(CompletedWithoutEvents);
     }
 
     [Fact]
@@ -111,13 +115,130 @@ public sealed class OrderProcessingTests(PostgresServer postgres)
             .WithInnerException<DbUpdateException>()
             .WithInnerException<PostgresException>()
             .Which.ConstraintName.Should().Be("pk_inbox_messages");
+        (await ReadStateAsync(api)).Should().Be(CompletedWithoutEvents);
+    }
+
+    [Fact]
+    public async Task Simultaneous_deliveries_store_each_change_and_its_event_once()
+    {
+        await using var api = await StartApiAsync();
+        var id = await CreateAsync(api);
+
+        await RaceAsync(allRead => StartAsync(api, id, allRead));
+        (await ReadStateAsync(api)).Should().Be(Processing);
+
+        await RaceAsync(allRead => CompleteAsync(api, id, allRead));
         (await ReadStateAsync(api)).Should().Be(Completed);
+    }
+
+    [Fact]
+    public async Task Events_have_the_order_and_the_instants_of_its_history()
+    {
+        await using var api = await StartApiAsync();
+        var id = await CreateAsync(api);
+        _clock.Now = Start.AddSeconds(1).AddMicroseconds(123_456);
+        await StartAsync(api, id);
+        _clock.Now = Start.AddSeconds(7);
+        await CompleteAsync(api, id);
+
+        // A single query also proves that every event has a change in the history, and the other way round.
+        await using var command = api.Database.CreateCommand(
+            """
+            SELECT count(*), count(DISTINCT message.id)
+            FROM orders.outbox_messages message
+            JOIN orders.order_status_history change
+                ON change.order_id = message.correlation_id
+                AND change.order_id = (message.payload ->> 'orderId')::uuid
+                AND change.status = message.payload ->> 'status'
+                AND change.occurred_at = message.occurred_at
+            WHERE message.event_type = 'OrderStatusChanged'
+            """);
+        await using var reader = await command.ExecuteReaderAsync(Cancellation);
+        await reader.ReadAsync(Cancellation);
+
+        (reader.GetInt64(0), reader.GetInt64(1)).Should().Be((2, 2));
+    }
+
+    [Theory]
+    [InlineData("orders")]
+    [InlineData("order_status_history")]
+    [InlineData("outbox_messages")]
+    public async Task Start_is_not_stored_when_one_of_the_tables_refuses_the_row(string table)
+    {
+        await using var api = await StartApiAsync();
+        var id = await CreateAsync(api);
+        await api.ExecuteAsync($"ALTER TABLE orders.{table} ADD CONSTRAINT refuse_all CHECK (false) NOT VALID");
+
+        var start = () => StartAsync(api, id);
+
+        (await start.Should().ThrowAsync<DbUpdateException>())
+            .WithInnerException<PostgresException>()
+            .Which.ConstraintName.Should().Be("refuse_all");
+        (await ReadStateAsync(api)).Should().Be(Pending);
+
+        // The same start succeeds without the constraint, so it was the cause of the failure.
+        await api.ExecuteAsync($"ALTER TABLE orders.{table} DROP CONSTRAINT refuse_all");
+        await start();
+        (await ReadStateAsync(api)).Should().Be(Processing);
+    }
+
+    [Fact]
+    public async Task Change_and_event_are_undone_together_when_the_commit_fails()
+    {
+        await using var api = await StartApiAsync();
+        var id = await CreateAsync(api);
+        var start = () => StartAsync(api, id);
+        var complete = () => CompleteAsync(api, id);
+
+        await RefuseCommitAsync(api);
+        await AssertRefusedAsync(start);
+        (await ReadStateAsync(api)).Should().Be(Pending);
+
+        await AcceptCommitAsync(api);
+        await start();
+        (await ReadStateAsync(api)).Should().Be(Processing);
+
+        await RefuseCommitAsync(api);
+        await AssertRefusedAsync(complete);
+        (await ReadStateAsync(api)).Should().Be(Processing);
+
+        await AcceptCommitAsync(api);
+        await complete();
+        (await ReadStateAsync(api)).Should().Be(Completed);
+
+        // The trigger runs on commit, after every row was written. It fails only if the order and its history
+        // were written by the same transaction as the event.
+        static Task RefuseCommitAsync(OrdersApi api) => api.ExecuteAsync(
+            """
+            CREATE OR REPLACE FUNCTION refuse_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                IF EXISTS (SELECT FROM orders.orders
+                           WHERE id = NEW.correlation_id AND xmin = pg_current_xact_id()::xid)
+                    AND EXISTS (SELECT FROM orders.order_status_history
+                                WHERE order_id = NEW.correlation_id AND status = NEW.payload ->> 'status'
+                                    AND xmin = pg_current_xact_id()::xid) THEN
+                    RAISE EXCEPTION 'refused on commit';
+                END IF;
+                RETURN NULL;
+            END $$;
+            CREATE CONSTRAINT TRIGGER refuse_commit AFTER INSERT ON orders.outbox_messages
+                DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse_commit();
+            """);
+
+        static Task AcceptCommitAsync(OrdersApi api) =>
+            api.ExecuteAsync("DROP TRIGGER refuse_commit ON orders.outbox_messages");
+
+        static async Task AssertRefusedAsync(Func<Task> change) =>
+            (await change.Should().ThrowAsync<Exception>())
+                .Which.GetBaseException().Should().BeOfType<PostgresException>()
+                .Which.MessageText.Should().Be("refused on commit");
     }
 
     [Theory]
     [InlineData("orders")]
     [InlineData("order_status_history")]
     [InlineData("inbox_messages")]
+    [InlineData("outbox_messages")]
     public async Task Completion_is_not_stored_when_one_of_the_tables_refuses_the_row(string table)
     {
         await using var api = await StartApiAsync();
@@ -171,6 +292,39 @@ public sealed class OrderProcessingTests(PostgresServer postgres)
             .ExecuteAsync(MessageId, orderId, Cancellation);
     }
 
+    /// <summary>Runs deliveries that save only after all of them read the order, so all try to change it.</summary>
+    private static async Task RaceAsync(Func<Func<Task>, Task> deliver)
+    {
+        const int Deliveries = 5;
+        var allRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reading = Deliveries;
+
+        var outcomes = await Task.WhenAll(Enumerable.Range(0, Deliveries).Select(async _ =>
+        {
+            try
+            {
+                await deliver(WaitForTheOthersAsync);
+                return true;
+            }
+            catch (ConcurrencyConflictException)
+            {
+                return false;
+            }
+        }));
+
+        outcomes.Count(won => won).Should().Be(1);
+
+        Task WaitForTheOthersAsync()
+        {
+            if (Interlocked.Decrement(ref reading) == 0)
+            {
+                allRead.SetResult();
+            }
+
+            return allRead.Task.WaitAsync(TimeSpan.FromSeconds(30), Cancellation);
+        }
+    }
+
     private static T CreateUseCase<T>(AsyncServiceScope scope, Func<Task>? beforeSaving)
         where T : notnull =>
         beforeSaving is null
@@ -186,17 +340,26 @@ public sealed class OrderProcessingTests(PostgresServer postgres)
             SELECT status, version,
                    (SELECT string_agg(status, ',' ORDER BY position(status IN 'Pending,Processing,Completed'))
                     FROM orders.order_status_history),
-                   (SELECT count(*) FROM orders.inbox_messages)
+                   (SELECT count(*) FROM orders.inbox_messages),
+                   (SELECT string_agg(
+                               CASE event_type
+                                   WHEN 'OrderStatusChanged'
+                                       THEN concat_ws(' ', payload ->> 'status', payload ->> 'version')
+                                   ELSE event_type
+                               END,
+                               ',' ORDER BY (payload ->> 'version')::int NULLS FIRST)
+                    FROM orders.outbox_messages)
             FROM orders.orders
             """);
         await using var reader = await command.ExecuteReaderAsync(Cancellation);
         await reader.ReadAsync(Cancellation);
 
-        return new StoredState(reader.GetString(0), reader.GetInt32(1), reader.GetString(2), reader.GetInt64(3));
+        return new StoredState(
+            reader.GetString(0), reader.GetInt32(1), reader.GetString(2), reader.GetInt64(3), reader.GetString(4));
     }
 
     /// <summary>What the database has about its only order.</summary>
-    private sealed record StoredState(string Status, int Version, string History, long Inbox);
+    private sealed record StoredState(string Status, int Version, string History, long Inbox, string Events);
 
     /// <summary>Lets another delivery finish after this one read the order and before it saves.</summary>
     private sealed class InterruptedUnitOfWork(IUnitOfWork inner, Func<Task> beforeSaving) : IUnitOfWork

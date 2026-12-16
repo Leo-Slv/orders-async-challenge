@@ -120,11 +120,14 @@ for (const [reducedMotion, animation] of [
     api,
   }) => {
     await page.emulateMedia({ reducedMotion });
-    const order = await api.create();
     await page.goto('/');
+    // Open before the order exists: what was completed before the first load is never highlighted.
+    await expect(page.getByRole('status', { name: 'Atualização' })).toHaveText(
+      'Atualização em tempo real ativa.',
+    );
+    const order = await api.create();
 
     const row = page.getByRole('row').filter({ hasText: order.customer });
-    await expect(row).toBeVisible();
     await expect(row).toHaveAttribute('data-highlight', /odd|even/, {
       timeout: COMPLETION_TIMEOUT_MS,
     });

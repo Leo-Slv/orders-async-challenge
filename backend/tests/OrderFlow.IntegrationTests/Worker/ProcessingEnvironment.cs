@@ -34,22 +34,16 @@ internal sealed class ProcessingEnvironment : IAsyncDisposable
     private readonly string _connectionString;
     private readonly string _virtualHost;
     private readonly int _brokerPort;
-    private readonly ApiFactory _api;
-    private readonly HttpClient _client;
     private readonly TimeProvider _clock = new FastClock();
     private readonly List<WorkerNode> _workers = [];
+    private ApiFactory? _api;
+    private HttpClient? _client;
     private IConnection? _connection;
     private IChannel? _channel;
 
     private ProcessingEnvironment(string connectionString, int brokerPort, string virtualHost)
     {
         (_connectionString, _brokerPort, _virtualHost) = (connectionString, brokerPort, virtualHost);
-        _api = new ApiFactory(
-            postgresPort: 1,
-            brokerPort,
-            ("ConnectionStrings:OrderFlow", connectionString),
-            ("RabbitMq:VirtualHost", virtualHost));
-        _client = _api.CreateClient();
         Database = NpgsqlDataSource.Create(connectionString);
     }
 
@@ -57,14 +51,59 @@ internal sealed class ProcessingEnvironment : IAsyncDisposable
 
     public NpgsqlDataSource Database { get; }
 
+    /// <summary>The API, on a real port.</summary>
+    public HttpClient Client => _client ?? throw new InvalidOperationException("The API is not running.");
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    public static async Task<ProcessingEnvironment> StartAsync(PostgresServer postgres, RabbitMqServer broker) =>
-        new(await postgres.CreateMigratedDatabaseAsync(), broker.Port, await broker.CreateVirtualHostAsync());
+    public static async Task<ProcessingEnvironment> StartAsync(PostgresServer postgres, RabbitMqServer broker)
+    {
+        var environment = await CreateWithoutApiAsync(postgres, broker);
+        environment.StartApi();
+
+        return environment;
+    }
 
     /// <summary>For the tests that stop the broker.</summary>
-    public static async Task<ProcessingEnvironment> StartAsync(PostgresServer postgres, int brokerPort) =>
-        new(await postgres.CreateMigratedDatabaseAsync(), brokerPort, virtualHost: "/");
+    public static async Task<ProcessingEnvironment> StartAsync(PostgresServer postgres, int brokerPort)
+    {
+        var environment = new ProcessingEnvironment(
+            await postgres.CreateMigratedDatabaseAsync(), brokerPort, virtualHost: "/");
+        environment.StartApi();
+
+        return environment;
+    }
+
+    public static async Task<ProcessingEnvironment> CreateWithoutApiAsync(
+        PostgresServer postgres,
+        RabbitMqServer broker) =>
+        new(await postgres.CreateMigratedDatabaseAsync(), broker.Port, await broker.CreateVirtualHostAsync());
+
+    public void StartApi(Action<IServiceCollection>? replaceServices = null)
+    {
+        _api = new ApiFactory(
+            postgresPort: 1,
+            _brokerPort,
+            ("ConnectionStrings:OrderFlow", _connectionString),
+            ("RabbitMq:VirtualHost", _virtualHost))
+        {
+            ReplaceServices = replaceServices,
+        };
+        _api.UseKestrel(port: 0);
+        _client = _api.CreateClient();
+    }
+
+    /// <summary>Stops the host in an orderly way, as SIGTERM does.</summary>
+    public async Task StopApiAsync()
+    {
+        _client?.Dispose();
+        _client = null;
+        if (_api is not null)
+        {
+            await _api.DisposeAsync();
+            _api = null;
+        }
+    }
 
     public async Task<WorkerNode> StartWorkerAsync(
         DeliveryPolicy? policy = null,
@@ -107,7 +146,7 @@ internal sealed class ProcessingEnvironment : IAsyncDisposable
 
     public async Task<Guid> CreateOrderAsync()
     {
-        using var response = await _client.PostAsJsonAsync(
+        using var response = await Client.PostAsJsonAsync(
             "/orders", new { customer = "Maria Silva", product = "Teclado", amount = 199.90m }, Cancellation);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
 
@@ -117,7 +156,7 @@ internal sealed class ProcessingEnvironment : IAsyncDisposable
     /// <summary>The statuses that the API shows, from first to last.</summary>
     public async Task<List<(string Status, DateTimeOffset OccurredAt)>> GetHistoryAsync(Guid orderId)
     {
-        var order = await _client.GetFromJsonAsync<JsonElement>($"/orders/{orderId}", Cancellation);
+        var order = await Client.GetFromJsonAsync<JsonElement>($"/orders/{orderId}", Cancellation);
 
         return
         [
@@ -129,7 +168,10 @@ internal sealed class ProcessingEnvironment : IAsyncDisposable
     public async Task WaitForStatusAsync(Guid orderId, string status) => await Eventually.TrueAsync(
         async () => (await GetHistoryAsync(orderId))[^1].Status == status, $"the order must reach {status}");
 
-    /// <summary>Each status once, the message completed once, and nothing left behind or sent to the failed queue.</summary>
+    /// <summary>
+    /// Each status once, the message completed once, one event for the creation and one for each change, and
+    /// nothing sent to the failed queue.
+    /// </summary>
     public async Task AssertProcessedOnceAsync(Guid orderId)
     {
         await WaitForStatusAsync(orderId, "Completed");
@@ -138,12 +180,24 @@ internal sealed class ProcessingEnvironment : IAsyncDisposable
         await Eventually.TrueAsync(
             async () => await CountAsync("orders.inbox_messages", $"message_id = '{await GetMessageIdAsync(orderId)}'") == 1,
             "the completion must be in the inbox");
-        (await CountAsync("orders.outbox_messages", $"correlation_id = '{orderId}'")).Should().Be(1);
+        (await ScalarAsync(
+            $"""
+            SELECT string_agg(
+                concat_ws(' ', event_type, payload->>'status', payload->>'version'), ', '
+                ORDER BY payload->>'version' NULLS FIRST)
+            FROM orders.outbox_messages
+            WHERE correlation_id = '{orderId}'
+            """)).Should().Be("OrderCreated, OrderStatusChanged Processing 2, OrderStatusChanged Completed 3");
         (await GetFailedAsync()).Should().BeNull();
     }
 
-    public async Task<Guid> GetMessageIdAsync(Guid orderId) =>
-        (Guid)(await ScalarAsync($"SELECT id FROM orders.outbox_messages WHERE correlation_id = '{orderId}'"))!;
+    /// <summary>The id of the message that announced the creation of the order.</summary>
+    public async Task<Guid> GetMessageIdAsync(Guid orderId) => (Guid)(await ScalarAsync(
+        $"SELECT id FROM orders.outbox_messages WHERE {OrderCreatedOf(orderId)}"))!;
+
+    /// <summary>The condition that finds, in the outbox, the message that announced the creation of the order.</summary>
+    public static string OrderCreatedOf(Guid orderId) =>
+        $"correlation_id = '{orderId}' AND event_type = 'OrderCreated'";
 
     public async Task<long> CountAsync(string table, string condition = "true") =>
         (long)(await ScalarAsync($"SELECT count(*) FROM {table} WHERE {condition}"))!;
@@ -239,8 +293,7 @@ internal sealed class ProcessingEnvironment : IAsyncDisposable
             await _connection.DisposeAsync();
         }
 
-        _client.Dispose();
-        await _api.DisposeAsync();
+        await StopApiAsync();
         await Database.DisposeAsync();
     }
 }
