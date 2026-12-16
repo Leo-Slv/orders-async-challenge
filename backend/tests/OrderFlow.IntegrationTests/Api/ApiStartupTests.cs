@@ -31,6 +31,16 @@ public sealed class ApiStartupTests
     }
 
     [Theory]
+    [InlineData("jaeger:4317")]
+    [InlineData("not an address")]
+    public async Task Startup_fails_naming_the_tracing_setting_when_it_is_invalid(string endpoint)
+    {
+        var exception = await FailToStartAsync("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint);
+
+        exception.Message.Should().Be("OTEL_EXPORTER_OTLP_ENDPOINT must be an absolute HTTP address, or empty.");
+    }
+
+    [Theory]
     [InlineData("/openapi/v1.json", "application/json", "\"openapi\"")]
     [InlineData("/scalar", "text/html", "openapi/v1.json")]
     public async Task Documentation_is_available_in_production(string path, string mediaType, string content)

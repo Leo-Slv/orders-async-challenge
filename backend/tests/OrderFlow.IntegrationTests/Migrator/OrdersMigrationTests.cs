@@ -38,6 +38,7 @@ public sealed class OrdersMigrationTests(PostgresServer postgres)
         "outbox_messages.claim_id uuid null",
         "outbox_messages.locked_until timestamp with time zone null",
         "outbox_messages.publish_attempts integer not null",
+        "outbox_messages.trace_parent character varying(55) null",
     ];
 
     private static readonly string[] PhaseTwoIndexes =

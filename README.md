@@ -4,8 +4,8 @@ Sistema de pedidos com processamento assíncrono: a API registra o pedido, um
 worker o processa via RabbitMQ e a tela acompanha o status.
 
 > Em construção. O fluxo completo funciona no navegador: criar, listar e detalhar
-> pedidos e acompanhar o status em tempo real até Finalizado. O tracing e o
-> assistente de IA ainda não existem.
+> pedidos e acompanhar o status em tempo real até Finalizado. O assistente de IA
+> ainda não existe.
 
 ## Como rodar
 
@@ -78,6 +78,23 @@ Limitações conhecidas:
   Sem o banco, responde 503; sem o broker ou o consumidor, 200 com `Degraded`.
 - `docker compose ps` mostra a saúde de todos os serviços. `migrate` aplica as
   migrations e encerra; `docker compose ps -a` mostra seu código de saída.
+
+### Trace de um pedido
+
+Cada pedido gera um único trace: a requisição na API, a publicação, o processamento no Worker
+e os avisos que voltam à API.
+
+1. Copie o id do pedido, que aparece no endereço da tela de detalhe.
+2. No [Jaeger](http://localhost:16686), escolha o serviço `orderflow-worker`.
+3. Em **Attributes**, informe `messaging.message.conversation_id=<id do pedido>` e clique em
+   **Find Traces**.
+
+O trace fica completo alguns segundos depois de o pedido ser finalizado. Uma tentativa que falha
+aparece com erro, e os logs da API e do Worker mostram o mesmo `TraceId`.
+
+O Jaeger guarda os traces em memória: reiniciá-lo apaga o histórico. Sem ele, os pedidos
+funcionam normalmente. Para desligar o tracing, deixe `OTEL_EXPORTER_OTLP_ENDPOINT` vazia no
+`.env`.
 
 ### API de pedidos
 
@@ -201,6 +218,15 @@ a move é o próprio broker, e o motivo aparece em `x-last-death-reason` como
 | [0009](docs/adr/0009-cors-com-origem-unica.md) | Acesso do navegador à API com CORS de origem única |
 | [0010](docs/adr/0010-base-do-front-end.md) | Base do front-end |
 | [0011](docs/adr/0011-entrega-das-mudancas-de-status-ao-navegador.md) | Entrega das mudanças de status ao navegador |
+| [0012](docs/adr/0012-tracing-com-opentelemetry-e-contexto-na-outbox.md) | Tracing com OpenTelemetry e contexto na outbox |
+
+### Testes e observabilidade
+
+| Tecnologia | Por quê |
+| --- | --- |
+| OpenTelemetry e Jaeger | padrão aberto, com suporte nativo no ASP.NET Core, no Npgsql e no cliente RabbitMQ |
+| Testcontainers | PostgreSQL e RabbitMQ reais, criados e descartados a cada execução |
+| Golden tests | respostas, mensagens, avisos e OpenAPI comparados com arquivos aprovados à mão; o front-end valida seus contratos com eles |
 
 ### Front-end
 

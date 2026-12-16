@@ -6,9 +6,11 @@ using OrderFlow.Api.Errors;
 using OrderFlow.Api.Health;
 using OrderFlow.Api.Modules.Orders.Presentation;
 using OrderFlow.Api.Modules.Orders.Presentation.Realtime;
+using OrderFlow.Api.Tracing;
 using OrderFlow.Core.Modules.Messaging;
 using OrderFlow.Core.Modules.Orders;
 using OrderFlow.Core.Shared.Postgres;
+using OrderFlow.Core.Shared.Tracing;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,6 +18,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOrdersModule(builder.Configuration);
 builder.Services.AddMessagingModule(builder.Configuration);
 builder.Services.AddOrderRealtime();
+builder.Services.AddTracing(
+    builder.Configuration,
+    "orderflow-api",
+    tracing => tracing.AddHttpInstrumentation().AddMessagingInstrumentation());
 builder.Services.AddHealthChecks()
     .AddPostgresHealthCheck()
     // Without the broker the API can still accept and read orders.

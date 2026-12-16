@@ -51,6 +51,9 @@ internal sealed class ProcessingEnvironment : IAsyncDisposable
 
     public NpgsqlDataSource Database { get; }
 
+    /// <summary>Where the API and the workers started from now on send their traces. Empty, they have no tracing.</summary>
+    public string TracingEndpoint { get; set; } = "";
+
     /// <summary>The API, on a real port.</summary>
     public HttpClient Client => _client ?? throw new InvalidOperationException("The API is not running.");
 
@@ -85,7 +88,8 @@ internal sealed class ProcessingEnvironment : IAsyncDisposable
             postgresPort: 1,
             _brokerPort,
             ("ConnectionStrings:OrderFlow", _connectionString),
-            ("RabbitMq:VirtualHost", _virtualHost))
+            ("RabbitMq:VirtualHost", _virtualHost),
+            ("OTEL_EXPORTER_OTLP_ENDPOINT", TracingEndpoint))
         {
             ReplaceServices = replaceServices,
         };
@@ -121,7 +125,8 @@ internal sealed class ProcessingEnvironment : IAsyncDisposable
             proxy.Port,
             ("ConnectionStrings:OrderFlow", database.ConnectionString),
             ("RabbitMq:VirtualHost", _virtualHost),
-            ("Messaging:ConsumerConcurrency", concurrency.ToString()))
+            ("Messaging:ConsumerConcurrency", concurrency.ToString()),
+            ("OTEL_EXPORTER_OTLP_ENDPOINT", TracingEndpoint))
         {
             ReplaceServices = services =>
             {

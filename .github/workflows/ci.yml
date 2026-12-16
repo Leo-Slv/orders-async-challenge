@@ -166,6 +166,12 @@ jobs:
           ids="$(for _ in 1 2 3 4 5; do create; done)"
           for id in $ids; do wait_completed "$id"; done
 
+          echo "With Jaeger down, which only loses the traces"
+          docker compose stop jaeger
+          wait_completed "$(create)"
+          curl -fsS http://localhost:8080/health/ready | jq -e '.status == "Healthy"'
+          docker compose start jaeger
+
           echo "With the broker down while the order is created"
           docker compose stop rabbitmq
           id="$(create)"
