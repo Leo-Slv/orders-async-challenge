@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 
+import { PageMain } from '@/components/page-main';
 import { ErrorState } from '@/features/errors/components/error-state';
 
 export default function PageError({
@@ -16,10 +17,12 @@ export default function PageError({
   }, [error]);
 
   return (
-    <ErrorState
-      title="Algo deu errado"
-      message="Não foi possível mostrar esta página."
-      onRetry={() => retry()}
-    />
+    <PageMain>
+      <ErrorState
+        title="Algo deu errado"
+        message="Não foi possível mostrar esta página."
+        onRetry={() => retry()}
+      />
+    </PageMain>
   );
 }

@@ -60,6 +60,13 @@ export class OrdersApi {
   }
 }
 
+/** Only the assistant is replaced: a real answer would need a key, cost money and never be the same. */
+export async function stubAssistant(page: Page, available: boolean) {
+  await page.route(`${API_URL}/assistant`, (route) =>
+    route.fulfill({ json: { available } }),
+  );
+}
+
 /** Every test finds its own orders by name, so it does not depend on what the database already has. */
 export function uniqueName(prefix: string): string {
   return `${prefix} ${randomUUID().slice(0, 8)}`;

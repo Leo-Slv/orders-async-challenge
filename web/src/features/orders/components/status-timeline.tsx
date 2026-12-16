@@ -29,9 +29,8 @@ export function StatusTimeline({ order, changed }: StatusTimelineProps) {
               changed && current ? highlightFor(order.version) : undefined
             }
             className={cn(
-              'flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border p-3',
+              'flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border p-3',
               current && 'border-primary',
-              !occurredAt && 'border-dashed',
             )}
           >
             <StatusBadge status={status} future={!occurredAt} />

@@ -20,7 +20,7 @@ export function NotFoundState({
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="text-2xl font-semibold tracking-tight"
+        className="text-[2rem]/10 font-semibold tracking-tight"
       >
         {title}
       </h1>

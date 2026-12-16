@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 import { STATUS_LABELS } from '../lib/status';
 import type { OrderStatus } from '../model/order';
@@ -35,13 +36,18 @@ const FUTURE = {
 interface StatusBadgeProps {
   status: OrderStatus;
   future?: boolean;
+  className?: string;
 }
 
-export function StatusBadge({ status, future = false }: StatusBadgeProps) {
-  const { icon: Icon, className } = future ? FUTURE : STYLES[status];
+export function StatusBadge({
+  status,
+  future = false,
+  className,
+}: StatusBadgeProps) {
+  const { icon: Icon, className: colors } = future ? FUTURE : STYLES[status];
 
   return (
-    <Badge className={className}>
+    <Badge className={cn(colors, className)}>
       <Icon aria-hidden />
       {STATUS_LABELS[status]}
     </Badge>

@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useRef, useState } from 'react';
 
+import { Notice } from '@/components/notice';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/features/errors/components/error-state';
@@ -64,11 +65,11 @@ export function OrdersView({ actions }: OrdersViewProps) {
           ref={heading}
           id={HEADING_ID}
           tabIndex={-1}
-          className="text-2xl font-semibold tracking-tight"
+          className="text-[2rem]/10 font-semibold tracking-tight"
         >
           Pedidos
         </h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="relative flex flex-wrap gap-2">
           <Button
             ref={newOrderButton}
             onClick={(event) => openDialog(event.currentTarget)}
@@ -84,16 +85,16 @@ export function OrdersView({ actions }: OrdersViewProps) {
 
       <div role="status" aria-live="polite" aria-label="Criação de pedido">
         {created && (
-          <p className="rounded-md border border-current bg-success px-3 py-2 text-sm wrap-anywhere text-success-foreground">
+          <Notice variant="success">
             Pedido de {created.customer} criado, no valor de{' '}
             {formatCurrency(created.amount)}.{' '}
             <Link
               href={routes.order(created.id)}
-              className="font-medium underline underline-offset-4"
+              className="font-semibold underline underline-offset-4"
             >
               Ver pedido
             </Link>
-          </p>
+          </Notice>
         )}
       </div>
 
@@ -128,6 +129,7 @@ export function OrdersView({ actions }: OrdersViewProps) {
         <OrdersTable
           orders={query.data}
           changedIds={changedIds}
+          createdId={created?.id}
           labelledBy={HEADING_ID}
         />
       )}

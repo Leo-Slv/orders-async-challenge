@@ -45,10 +45,10 @@ export function OrderView({ id }: { id: string }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="max-w-6xl space-y-4">
       <Link
         href={routes.orders}
-        className="inline-flex items-center gap-1 py-1 text-sm text-primary underline-offset-4 hover:underline"
+        className="inline-flex items-center gap-1 py-1 text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover"
       >
         <ArrowLeft aria-hidden className="size-4" />
         Todos os pedidos
@@ -56,7 +56,7 @@ export function OrderView({ id }: { id: string }) {
       <h1
         ref={heading}
         tabIndex={-1}
-        className="text-2xl font-semibold tracking-tight"
+        className="text-[2rem]/10 font-semibold tracking-tight"
       >
         Detalhe do pedido
       </h1>
@@ -83,10 +83,10 @@ export function OrderView({ id }: { id: string }) {
             state={syncStateOf(order, query.isError, realtime)}
             updatedAt={query.dataUpdatedAt}
           />
-          <div className="grid items-start gap-4 md:grid-cols-2">
+          <div className="grid items-start gap-4 lg:grid-cols-2">
             <OrderAttributes order={order} />
-            <section className="space-y-4 rounded-lg border bg-card p-4">
-              <h2 className="font-semibold">Linha do tempo</h2>
+            <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
+              <h2 className="text-xl font-semibold">Linha do tempo</h2>
               <StatusTimeline order={order} changed={changes.length > 0} />
             </section>
           </div>
@@ -110,15 +110,19 @@ function syncStateOf(
 
 function OrderAttributes({ order }: { order: OrderDetails }) {
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-4">
-      <h2 className="font-semibold">Dados do pedido</h2>
+    <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
+      <h2 className="text-xl font-semibold">Dados do pedido</h2>
       <dl className="space-y-3 text-sm">
         <Attribute label="Pedido">
-          <span className="font-mono">{order.id}</span>
+          <span className="font-mono font-medium">{order.id}</span>
         </Attribute>
         <Attribute label="Cliente">{order.customer}</Attribute>
         <Attribute label="Produto">{order.product}</Attribute>
-        <Attribute label="Valor">{formatCurrency(order.amount)}</Attribute>
+        <Attribute label="Valor">
+          <span className="font-mono font-medium">
+            {formatCurrency(order.amount)}
+          </span>
+        </Attribute>
         <Attribute label="Status">
           <StatusBadge status={order.status} />
         </Attribute>

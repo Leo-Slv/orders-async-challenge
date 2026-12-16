@@ -1,63 +1,79 @@
 @import 'tailwindcss';
 
+/* The values come from docs/design/README.md. Components use only these names. */
 :root {
-  color-scheme: light;
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --skeleton: #e2e8f0;
-  --border: #e2e8f0;
-  /* At least 3:1 against the card, as WCAG requires for the outline of a control. */
-  --input: #64748b;
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --primary-foreground: #ffffff;
-  --destructive: #b91c1c;
-  --warning: #fffbeb;
-  --warning-foreground: #78350f;
-  --success: #f0fdf4;
-  --success-foreground: #14532d;
-  --status-pending: #fef3c7;
-  --status-pending-foreground: #78350f;
-  --status-processing: #dbeafe;
-  --status-processing-foreground: #1e3a8a;
-  --status-completed: #dcfce7;
-  --status-completed-foreground: #14532d;
-  --highlight: #fde68a;
+  color-scheme: dark;
+  --background: #111111;
+  --card: #191919;
+  --panel: #18181b;
+  --accent: #27272a;
+  --muted: #232326;
+  --border: #2b2926;
+  --input: #6f675e;
+  --coffee: #695e54;
+  --foreground: #eeeeee;
+  --muted-foreground: #b4b4b4;
+  --primary: #ffe0c2;
+  --primary-hover: #ffd0a3;
+  --primary-foreground: #1a1512;
+  --overlay: #0a0a0a;
+  --status-pending: #33290e;
+  --status-pending-foreground: #fcd34d;
+  --status-processing: #0f3138;
+  --status-processing-foreground: #67e8f9;
+  --status-completed: #0e2f26;
+  --status-completed-foreground: #34d399;
+  --destructive: #f87171;
+  --destructive-surface: #3a1618;
+  --success: var(--status-completed);
+  --success-foreground: var(--status-completed-foreground);
+  --warning: var(--status-pending);
+  --warning-foreground: var(--status-pending-foreground);
 }
 
 @theme inline {
   --font-sans:
-    system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    'Inter Variable', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-mono:
+    'JetBrains Mono Variable', ui-monospace, Consolas, 'Courier New', monospace;
+  --shadow-modal: 0 24px 48px rgb(0 0 0 / 60%);
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-panel: var(--panel);
+  --color-accent: var(--accent);
   --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-skeleton: var(--skeleton);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-coffee: var(--coffee);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
-  --color-destructive: var(--destructive);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
+  --color-overlay: var(--overlay);
   --color-status-pending: var(--status-pending);
   --color-status-pending-foreground: var(--status-pending-foreground);
   --color-status-processing: var(--status-processing);
   --color-status-processing-foreground: var(--status-processing-foreground);
   --color-status-completed: var(--status-completed);
   --color-status-completed-foreground: var(--status-completed-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
 }
 
 @layer base {
   * {
     @apply border-border;
+  }
+
+  html {
+    /* From this width on, the header stays on top and would cover what receives the focus. */
+    @apply xl:scroll-pt-20;
   }
 
   body {
@@ -76,25 +92,32 @@
  *
  * In steps, because each frame repaints the table: with 1,000 orders in progress, a continuous
  * animation kept the browser busy most of the time.
+ *
+ * The selection color is too close to the one of the table to be noticed by itself, so a stripe comes
+ * with it. Table rows do not paint shadows, so there the first cell draws the stripe.
  */
 @keyframes status-changed-odd {
   from {
-    background-color: var(--highlight);
+    background-color: var(--accent);
+    box-shadow: inset 4px 0 var(--primary);
   }
 }
 
 @keyframes status-changed-even {
   from {
-    background-color: var(--highlight);
+    background-color: var(--accent);
+    box-shadow: inset 4px 0 var(--primary);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-highlight='odd'] {
+  [data-highlight='odd'],
+  tr[data-highlight='odd'] > td:first-child {
     animation: status-changed-odd 1.8s steps(6);
   }
 
-  [data-highlight='even'] {
+  [data-highlight='even'],
+  tr[data-highlight='even'] > td:first-child {
     animation: status-changed-even 1.8s steps(6);
   }
 }

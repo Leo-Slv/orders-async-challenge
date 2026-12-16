@@ -36,10 +36,14 @@ chamar a API a partir da origem definida em `WEB_ORIGIN`.
 
 ### Telas
 
-- **Lista** (`/`): todos os pedidos, em uma tabela que se adapta ao celular, e o
-  botão **Novo pedido**.
+- **Lista** (`/`): todos os pedidos, em uma tabela que se adapta ao espaço, o botão
+  **Novo pedido** e, com chave de IA, o painel do assistente.
 - **Detalhe** (`/orders/{id}`): dados do pedido e linha do tempo, com o horário
   de cada status.
+- **Login** (`/login`) e **registro** (`/register`): só o visual e a validação dos campos.
+  Ainda não há autenticação: nada é enviado, e os pedidos são abertos a quem acessar o site.
+
+O visual segue a referência em [docs/design](docs/design/README.md).
 
 Quando um status muda, a API avisa as telas por SignalR, e elas releem os dados. Um
 indicador mostra o modo em uso:
@@ -245,6 +249,7 @@ a move é o próprio broker, e o motivo aparece em `x-last-death-reason` como
 | SignalR (`@microsoft/signalr`) | tempo real integrado ao ASP.NET Core; só notifica, e o polling é o fallback |
 | React Hook Form e Zod | erros por campo, e as respostas da API também são validadas |
 | Tailwind CSS e shadcn/ui | componentes acessíveis, com o código no repositório |
+| Inter e JetBrains Mono (Fontsource) | fontes do design, instaladas com o `npm ci` e servidas pela própria aplicação |
 | Vitest e Testing Library | testes rápidos de regras e componentes |
 | Playwright e axe | fluxo real no navegador, em desktop e celular, e acessibilidade |
 
@@ -306,8 +311,9 @@ chave na [plataforma da OpenAI](https://platform.openai.com/api-keys), coloque-a
 docker compose up -d api
 ```
 
-O botão **Perguntar sobre os pedidos** aparece na tela de pedidos. Sem chave, ele não existe, e
-todo o resto funciona igual.
+O assistente aparece em um painel ao lado dos pedidos. Em janelas com menos de 1280px, ele fica em
+uma gaveta, aberta pelo botão **Perguntar sobre os pedidos**. Sem chave, nada disso existe, e todo
+o resto funciona igual.
 
 O modelo só interpreta a pergunta e redige a resposta. Os números vêm de quatro consultas fixas,
 executadas pela API no PostgreSQL; ele nunca escreve SQL:
@@ -337,7 +343,7 @@ foi verificado aqui. O contrato e os limites estão na
 backend/       solução .NET: núcleo OrderFlow.Core, executáveis Api,
                Worker e Migrator (src/) e testes (tests/)
 web/           front-end Next.js e seus testes
-docs/          enunciado, specs e ADRs
+docs/          enunciado, specs, ADRs e referência visual
 compose.yaml   orquestração do ambiente
 .env.example   variáveis de ambiente de exemplo
 ```

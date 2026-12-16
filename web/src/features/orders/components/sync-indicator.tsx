@@ -1,5 +1,6 @@
 import { CircleCheck, RefreshCw, TriangleAlert, Zap } from 'lucide-react';
 
+import { noticeVariants } from '@/components/notice';
 import { cn } from '@/lib/utils';
 
 import { formatTime } from '../lib/format';
@@ -37,11 +38,16 @@ export function SyncIndicator({ state, updatedAt }: SyncIndicatorProps) {
     <div
       className={cn(
         'flex items-start gap-2 text-sm text-muted-foreground',
-        state === 'failed' &&
-          'rounded-md border border-current bg-warning px-3 py-2 text-warning-foreground',
+        state === 'failed' && noticeVariants({ variant: 'warning' }),
       )}
     >
-      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <Icon
+        aria-hidden
+        className={cn(
+          'mt-0.5 size-4 shrink-0',
+          state !== 'failed' && 'text-primary',
+        )}
+      />
       <p>
         {/*
           Only failures, recoveries and changes of mode are announced. The time changes at every update, and

@@ -124,6 +124,9 @@ Abre em um diálogo sobre a lista, com Cliente, Produto e Valor.
 
 ## Apresentação
 
+> A [fase 8](../web/design.md) substituiu o visual e passou a escolher as colunas da tabela pela
+> largura dela. As demais regras continuam valendo.
+
 - Textos em pt-BR, valores em BRL e datas em `America/Sao_Paulo`, seja qual for o fuso do
   navegador.
 - Mensagens de erro são escolhidas pelo `code`, sem mostrar detalhes internos. As mensagens

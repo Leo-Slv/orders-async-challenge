@@ -98,5 +98,7 @@ test('a retry that works moves the focus to the heading', async ({
   await expect(
     page.getByRole('row').filter({ hasText: order.customer }),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Pedidos' })).toBeFocused();
+  await expect(
+    page.getByRole('heading', { name: 'Pedidos', exact: true }),
+  ).toBeFocused();
 });
