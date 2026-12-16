@@ -33,6 +33,9 @@ jobs:
       - run: dotnet restore OrderFlow.slnx
       - run: dotnet build OrderFlow.slnx --no-restore
       - run: dotnet format OrderFlow.slnx --no-restore --verify-no-changes
+      # The images are public. The Docker Hub login that comes with the runner
+      # may be rejected, which fails every pull, so they are pulled without it.
+      - run: docker logout
       # Integration tests start their own containers (Testcontainers).
       - run: dotnet test OrderFlow.slnx --no-build
 
@@ -73,6 +76,9 @@ jobs:
           persist-credentials: false
       - run: cp .env.example .env
       - run: docker compose config --quiet
+      # The images are public. The Docker Hub login that comes with the runner
+      # may be rejected, which fails every pull, so they are pulled without it.
+      - run: docker logout
       - run: docker compose build
       # Only the long-running services are named: --wait may report the
       # one-shot migrate container, which is meant to exit, as a failure.
