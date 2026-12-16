@@ -58,6 +58,9 @@ Limitações conhecidas:
 
 - Com o RabbitMQ fora, a conexão com a tela continua ativa, mas os avisos não chegam.
   Uma mudança pode então levar cerca de 30 segundos para aparecer.
+- Medido na stack local, sem outras cargas, da mudança gravada até a tela: mediana de 0,6 s
+  e máximo de 1,1 s em 20 mudanças. O relay consulta a outbox a cada segundo, e um disco
+  muito disputado aumenta esse tempo.
 - Os avisos supõem uma única instância da API.
 
 - A lista não tem paginação. Com 1.000 pedidos, ela aparece em menos de 1 segundo em
