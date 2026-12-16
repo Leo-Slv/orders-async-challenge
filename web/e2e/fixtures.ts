@@ -83,10 +83,14 @@ class HubControl {
     const server = socket.connectToServer();
     this.open.add([socket, server]);
     server.onMessage((message) => {
-      const notices = readNotices(message);
-      if (notices.every(({ orderId }) => this.isForwarded(orderId))) {
-        this.forwarded.push(...notices);
-        socket.send(message);
+      // One frame may bring the notices of several orders, so each one is judged by itself.
+      const records = splitRecords(message).filter((record) =>
+        readNotices(record).every(({ orderId }) => this.isForwarded(orderId)),
+      );
+      if (records.length > 0) {
+        const allowed = records.join('');
+        this.forwarded.push(...readNotices(allowed));
+        socket.send(allowed);
       }
     });
   }
@@ -126,12 +130,18 @@ const RECORD_SEPARATOR = '\u001e';
 
 type Notices = z.infer<typeof orderStatusChangedSchema>[];
 
-function readNotices(payload: string | Buffer): Notices {
+/** Each one keeps its separator. */
+function splitRecords(payload: string | Buffer): string[] {
   return payload
     .toString()
     .split(RECORD_SEPARATOR)
     .filter(Boolean)
-    .map((record) => JSON.parse(record))
+    .map((record) => record + RECORD_SEPARATOR);
+}
+
+function readNotices(payload: string | Buffer): Notices {
+  return splitRecords(payload)
+    .map((record) => JSON.parse(record.slice(0, -RECORD_SEPARATOR.length)))
     .filter((record) => record.target === 'OrderStatusChanged')
     .map((record) => orderStatusChangedSchema.parse(record.arguments[0]));
 }
