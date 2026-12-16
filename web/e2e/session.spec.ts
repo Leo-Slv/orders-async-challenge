@@ -205,6 +205,8 @@ test.describe('in a tab that went back to the registration', () => {
     await page.goto('/login');
     await page.getByRole('link', { name: 'Criar conta' }).click();
     await page.getByRole('link', { name: 'Entrar' }).click();
+    // The registration has the same fields, and would be filled before it gives way to the login.
+    await expect(loginHeading(page)).toBeVisible();
     await fillLogin(page, user.email, user.password);
     await expect(heading(page)).toBeVisible();
     const other = await context.newPage();
