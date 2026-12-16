@@ -7,6 +7,10 @@ internal static class WebOriginCors
 {
     private const string Setting = "Cors:WebOrigin";
 
+    // The Authorization header makes the browser ask for permission first. Without this, it would ask again
+    // before almost every periodic reading.
+    private static readonly TimeSpan PermissionCache = TimeSpan.FromHours(1);
+
     /// <summary>Without the setting, the API starts and no origin is allowed.</summary>
     public static IServiceCollection AddWebOriginCors(this IServiceCollection services, IConfiguration configuration)
     {
@@ -21,7 +25,10 @@ internal static class WebOriginCors
             {
                 policy.WithOrigins(origin)
                     .WithMethods(HttpMethods.Get, HttpMethods.Post)
-                    .WithHeaders(HeaderNames.ContentType);
+                    .WithHeaders(HeaderNames.ContentType, HeaderNames.Authorization)
+                    // For the cookie of the session, which only the routes of authentication receive.
+                    .AllowCredentials()
+                    .SetPreflightMaxAge(PermissionCache);
             }
         }));
     }
@@ -29,6 +36,8 @@ internal static class WebOriginCors
     /// <summary>
     /// Refuses, with 403, the requests to the path that come from the pages of any other origin. CORS does not
     /// protect WebSockets: the browser opens them to any address and leaves the check of the origin to the server.
+    /// Nor does it stop a request without a body, which would carry the cookie of the session: CORS only keeps
+    /// the other page from reading the response.
     /// </summary>
     /// <remarks>
     /// Clients that are not browsers send no origin and are accepted. <c>WebSocketOptions.AllowedOrigins</c> is
@@ -85,7 +94,7 @@ internal static class WebOriginCors
             && !value.Any(char.IsWhiteSpace)
             && value.AsSpan(schemeEnd + 3).IndexOfAny(@"/\?#@") < 0;
     }
-
-    /// <param name="Value">Already validated. Null when no origin is allowed.</param>
-    private sealed record WebOrigin(string? Value);
 }
+
+/// <param name="Value">Already validated. Null when no origin is allowed.</param>
+internal sealed record WebOrigin(string? Value);

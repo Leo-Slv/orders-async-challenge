@@ -91,6 +91,9 @@ services:
     environment:
       <<: [*postgres-connection, *rabbitmq-connection, *tracing]
       Cors__WebOrigin: ${WEB_ORIGIN:?copy .env.example to .env}
+      # Only here: the worker and the migrations know nothing about users.
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?add it to .env as in .env.example}
+      Jwt__LifetimeMinutes: ${JWT_LIFETIME_MINUTES:?add it to .env as in .env.example}
       # Without the key, the assistant is turned off.
       Assistant__ApiKey: ${AI_API_KEY:-}
       Assistant__Model: ${AI_MODEL:-}

@@ -82,7 +82,7 @@ public sealed class ProjectReferenceTests
             .Should().Be("Microsoft.NETCore.App");
     }
 
-    private static XDocument LoadProject(string name) =>
+    internal static XDocument LoadProject(string name) =>
         XDocument.Load(Path.Combine(SourceDirectory, name, $"{name}.csproj"));
 
     private static string FindSolutionDirectory()

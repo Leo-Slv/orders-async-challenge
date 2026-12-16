@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using OrderFlow.Core.Modules.Auth.Infrastructure.Persistence;
 using OrderFlow.Core.Modules.Orders.Infrastructure.Persistence;
 using OrderFlow.IntegrationTests.Orders;
 using Testcontainers.PostgreSql;
@@ -27,6 +28,8 @@ public sealed class PostgresServer : IAsyncLifetime
         // Without pooling, the connection closes at once: a database in use cannot be a template.
         await using var context = CreateContext(ConnectionStringOf(Template) + ";Pooling=false");
         await context.Database.MigrateAsync();
+        await using var auth = CreateAuthContext(ConnectionStringOf(Template) + ";Pooling=false");
+        await auth.Database.MigrateAsync();
     }
 
     public ValueTask DisposeAsync() => _container.DisposeAsync();
@@ -37,6 +40,9 @@ public sealed class PostgresServer : IAsyncLifetime
 
     public static OrdersDbContext CreateContext(string connectionString) =>
         new(new DbContextOptionsBuilder<OrdersDbContext>().UseNpgsql(connectionString).Options);
+
+    public static AuthDbContext CreateAuthContext(string connectionString) => new(
+        new DbContextOptionsBuilder<AuthDbContext>().UseNpgsql(connectionString, AuthDbContext.KeepOwnHistory).Options);
 
     private async Task<string> CreateDatabaseAsync(string options)
     {

@@ -29,11 +29,9 @@ async function stubAnswer(page: Page) {
 
 test('without a key, the page does not mention the assistant', async ({
   page,
-  request,
+  api,
 }) => {
-  const response = await request.get(`${API_URL}/assistant`);
-  const { available } = (await response.json()) as { available: boolean };
-  test.skip(available, 'This stack has a key.');
+  test.skip(await api.isAssistantAvailable(), 'This stack has a key.');
 
   const checked = page.waitForResponse(`${API_URL}/assistant`);
   await page.goto('/');

@@ -4,6 +4,10 @@ Status: aprovada em 2026-12-16.
 Plano: [design-implementation-plan.md](design-implementation-plan.md).
 Referência visual: [docs/design](../../design/README.md).
 
+> **Atualização da fase 9:** o login e o registro passaram a funcionar, e os pedidos exigem uma
+> sessão. O que esta spec diz sobre as duas telas só mostrarem o visual foi substituído pela spec de
+> [autenticação](../shared/auth.md).
+
 ## O que
 
 1. Todo o `web/` passa a usar o visual do guia: tema escuro, cores, tipografia, raios e traço.

@@ -3,6 +3,10 @@
 Status: aprovada em 2026-12-15.
 Plano: [realtime-implementation-plan.md](realtime-implementation-plan.md).
 
+> **Atualização da fase 9:** o hub exige token, e a API encerra a conexão quando ele expira. A tela
+> reconecta com outro, e o indicador só muda se isso falhar ou levar mais de 2 segundos. Veja
+> [autenticação](auth.md).
+
 ## O que
 
 As telas passam a ser avisadas quando o status de um pedido muda, em vez de perguntar à API a

@@ -8,6 +8,7 @@ namespace OrderFlow.Api.Modules.Orders.Presentation;
 
 [ApiController]
 [Route("orders")]
+[ProducesResponseType<ApiProblem>(StatusCodes.Status401Unauthorized, ApiProblems.ContentType)]
 [ProducesResponseType<ApiProblem>(StatusCodes.Status500InternalServerError, ApiProblems.ContentType)]
 public sealed class OrdersController : ControllerBase
 {

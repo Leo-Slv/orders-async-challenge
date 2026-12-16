@@ -110,6 +110,10 @@ A fundação só está pronta se a stack subir a partir de um clone limpo.
 - Tempo médio de aprovação: de Pendente até Finalizado, pelo histórico.
 - IA utiliza ferramentas fixas de consulta, nunca SQL livre.
 - A aplicação funciona sem chave de IA; a interface de IA fica oculta.
+- Pedidos, hub e assistente exigem token; só autenticação, health e
+  documentação da API são públicos.
+- Um refresh token já usado nunca rende outro.
+- A chave do JWT existe só na Api; o Worker não conhece usuários.
 
 ## Segredos
 
@@ -127,7 +131,7 @@ documentação global, integração contínua e integração entre agentes.
 
 Delegue conforme a responsabilidade predominante:
 
-- `backend-engineer`: Orders, Assistant, domínio, use cases, API REST,
+- `backend-engineer`: Orders, Assistant, Auth, domínio, use cases, API REST,
   persistência de negócio, migrations, Migrator, OpenAPI e health checks
   de API/DB.
 - `messaging-engineer`: Messaging, outbox relay, inbox, RabbitMQ,

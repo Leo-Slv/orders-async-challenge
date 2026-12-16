@@ -15,7 +15,7 @@ export default function RegisterPage() {
       presentation={
         <p className="text-lg/7 text-muted-foreground">
           Sem confirmação por e-mail: depois de criar a conta, você já entra e
-          acompanha seus pedidos.
+          acompanha os pedidos.
         </p>
       }
       other={{

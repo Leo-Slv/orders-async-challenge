@@ -31,6 +31,34 @@ public sealed class ApiStartupTests
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData("right-part-with-31-bytes-------")]
+    public async Task Startup_fails_naming_the_signing_key_when_it_is_missing_or_short(string key)
+    {
+        var exception = await FailToStartAsync("Jwt:SigningKey", key);
+
+        exception.Message.Should().Be(
+            "Jwt:SigningKey must have at least 32 bytes. Set the Jwt__SigningKey environment variable.");
+        exception.ToString().Should().NotContain("right-part");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("0")]
+    [InlineData("-5")]
+    [InlineData("61")]
+    [InlineData("1.5")]
+    [InlineData("fifteen")]
+    public async Task Startup_fails_naming_the_lifetime_of_the_tokens_when_it_is_invalid(string minutes)
+    {
+        var exception = await FailToStartAsync("Jwt:LifetimeMinutes", minutes);
+
+        exception.Message.Should().Be(
+            "Jwt:LifetimeMinutes must be a whole number from 1 to 60. "
+            + "Set the Jwt__LifetimeMinutes environment variable.");
+    }
+
+    [Theory]
     [InlineData("jaeger:4317")]
     [InlineData("not an address")]
     public async Task Startup_fails_naming_the_tracing_setting_when_it_is_invalid(string endpoint)

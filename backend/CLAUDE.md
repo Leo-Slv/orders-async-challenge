@@ -43,6 +43,8 @@ Organização do Core:
   e retries comuns aos executáveis.
 - `Modules/Assistant/`: ferramentas analíticas e abstração do provedor
   de LLM.
+- `Modules/Auth/`: usuários, sessões e refresh tokens. Não conhece JWT,
+  cookie nem HTTP.
 - `Shared/`: componentes técnicos realmente compartilhados.
 
 Estrutura de cada módulo do Core:
@@ -207,6 +209,19 @@ Não disponibilize ferramentas de escrita ou execução arbitrária.
 Calcule agregações no PostgreSQL quando possível.
 Não invente resultados em caso de falha ou ausência de dados.
 
+## Auth
+
+O Core decide sobre usuários e sessões. JWT, hash de senha e limite de
+login ficam na Api, em `Modules/Auth/Infrastructure`; cookie, contratos e
+endpoints, em `Presentation` (ADR 0014 e `docs/specs/shared/auth.md`).
+
+- Todo controller e o hub exigem token. `[AllowAnonymous]` só no
+  controller de Auth; um teste lista os endpoints públicos.
+- O Worker não registra o módulo nem recebe pacote ou configuração dele.
+- Senha, tokens, cookie e e-mail não vão para logs nem traces.
+- O refresh token só é gravado como hash e nunca volta no corpo.
+- Os dados ficam no schema `auth`, com histórico de migrations próprio.
+
 ## Observabilidade e saúde
 
 Utilize OpenTelemetry para traces, com nomes de serviço distintos para Api
@@ -253,5 +268,5 @@ Comandos executados a partir de backend/:
 Migrations, após `dotnet tool restore`:
 
 ```text
-dotnet ef migrations add <Nome> --project src/OrderFlow.Core --startup-project src/OrderFlow.Migrator --output-dir Modules/<Modulo>/Infrastructure/Persistence/Migrations
+dotnet ef migrations add <Nome> --context <Modulo>DbContext --project src/OrderFlow.Core --startup-project src/OrderFlow.Migrator --output-dir Modules/<Modulo>/Infrastructure/Persistence/Migrations
 ```

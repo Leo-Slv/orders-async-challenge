@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 
@@ -15,7 +16,10 @@ public static class PostgresDependencyInjection
         // Read here, not when the data source is first used, so a bad setting stops the startup.
         var connectionString = PostgresConnectionString.Read(configuration);
 
-        return services.AddSingleton(_ => CreateDataSource(connectionString));
+        // Each module with tables asks for it, and all of them share the same connections.
+        services.TryAddSingleton(_ => CreateDataSource(connectionString));
+
+        return services;
     }
 
     private static NpgsqlDataSource CreateDataSource(string connectionString)

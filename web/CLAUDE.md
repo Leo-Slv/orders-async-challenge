@@ -30,7 +30,9 @@ Adicione dependências somente quando houver necessidade concreta.
 - `src/components/`: componentes compartilhados entre features.
 - `src/features/orders/`: listagem, criação, detalhes e status.
 - `src/features/assistant/`: perguntas e respostas analíticas.
+- `src/features/auth/`: login, registro, saída e proteção das telas.
 - `src/features/errors/`: estados de erro e recuperação.
+- `src/lib/auth/`: sessão em memória, renovação e avisos entre abas.
 - `src/lib/http/`: cliente HTTP e ApiError.
 - `src/lib/query/`: QueryClient e provider.
 - `src/lib/constants/`: constantes e registro de query keys.
@@ -60,7 +62,11 @@ inspecione os controllers e DTOs em `../backend/src/OrderFlow.Api/`.
 Não invente campos, endpoints, estados ou respostas.
 Registre divergências na spec correspondente e resolva-as antes de avançar.
 
-- Centralize chamadas HTTP em `src/lib/http/api-client.ts`.
+- Centralize chamadas HTTP em `src/lib/http/api-client.ts`, que envia o
+  token e renova a sessão uma vez ao receber 401. Só `src/lib/auth/` usa
+  `request.ts` diretamente, para as rotas `/auth`.
+- O token de acesso fica só em memória, nunca no armazenamento do navegador.
+- Falha de rede ou 5xx na renovação não encerra a sessão.
 - Configure a URL pública da API por variável de ambiente; o navegador
   usa `localhost` (porta padrão 8080), nunca o nome do serviço Docker.
 - O navegador acessa a API diretamente, sem Route Handlers intermediários.

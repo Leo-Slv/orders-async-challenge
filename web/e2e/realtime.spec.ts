@@ -4,7 +4,7 @@ import {
   API_URL,
   COMPLETION_TIMEOUT_MS,
   expect,
-  HUB_URL,
+  isHub,
   noticesIn,
   RECOVERY_TIMEOUT_MS,
   test,
@@ -194,7 +194,7 @@ test('the same connection serves the list and the details', async ({
   const order = await api.create();
   const sockets: { isClosed: () => boolean }[] = [];
   page.on('websocket', (socket) => {
-    if (socket.url() === HUB_URL) {
+    if (isHub(socket.url())) {
       sockets.push(socket);
     }
   });

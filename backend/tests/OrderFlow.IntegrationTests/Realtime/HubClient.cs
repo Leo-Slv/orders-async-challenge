@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
+using OrderFlow.IntegrationTests.Auth;
 
 namespace OrderFlow.IntegrationTests.Realtime;
 
@@ -8,6 +9,9 @@ namespace OrderFlow.IntegrationTests.Realtime;
 internal sealed class HubClient : IAsyncDisposable
 {
     public const string Path = "/hubs/orders";
+
+    /// <summary>With the token in the query, which is the only way that a browser has.</summary>
+    public static readonly string AuthenticatedPath = PathWith(TestTokens.Valid);
 
     private readonly ConcurrentQueue<Notification> _received = new();
 
@@ -27,16 +31,22 @@ internal sealed class HubClient : IAsyncDisposable
 
     public HubConnection Connection { get; }
 
+    public static string PathWith(string token) => $"{Path}?access_token={token}";
+
     /// <summary>From the oldest to the newest.</summary>
     public IReadOnlyCollection<Notification> Received => _received;
 
     /// <param name="api">A client of the API, which knows its address.</param>
     /// <param name="received">Code of the test that runs when a notification arrives.</param>
-    public static async Task<HubClient> ConnectAsync(HttpClient api, Func<Notification, Task>? received = null)
+    /// <param name="token">By default, one that does not expire during the test.</param>
+    public static async Task<HubClient> ConnectAsync(
+        HttpClient api,
+        Func<Notification, Task>? received = null,
+        string? token = null)
     {
         var client = new HubClient(
             new HubConnectionBuilder()
-                .WithUrl(new Uri(api.BaseAddress!, Path), options =>
+                .WithUrl(new Uri(api.BaseAddress!, PathWith(token ?? TestTokens.Valid)), options =>
                 {
                     options.Transports = HttpTransportType.WebSockets;
                     options.SkipNegotiation = true;

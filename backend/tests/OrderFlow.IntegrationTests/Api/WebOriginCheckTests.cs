@@ -2,7 +2,10 @@ using System.Net;
 
 namespace OrderFlow.IntegrationTests.Api;
 
-/// <summary>The check that protects the hub, which runs before whatever answers in its address.</summary>
+/// <summary>
+/// The check that protects the hub and the routes that act on the cookie of the session. It runs before
+/// whatever answers in their addresses.
+/// </summary>
 public sealed class WebOriginCheckTests
 {
     private const string WebOrigin = "http://localhost:3000";
@@ -22,9 +25,13 @@ public sealed class WebOriginCheckTests
         await using var api = CreateApi(WebOrigin);
 
         (await GetStatusAsync(api, Hub, origin)).Should().Be(HttpStatusCode.Forbidden);
+        (await GetStatusAsync(api, "/auth/refresh", origin)).Should().Be(HttpStatusCode.Forbidden);
+        (await GetStatusAsync(api, "/auth/logout", origin)).Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Theory]
+    [InlineData("/auth/refresh/")]
+    [InlineData("/AUTH/Logout")]
     [InlineData("/hubs/orders/")]
     [InlineData("/HUBS/Orders")]
     [InlineData("/hubs/%6Frders")]

@@ -10,6 +10,14 @@ const MESSAGES = new Map<string, string>([
   ['internal_error', 'Ocorreu uma falha na API.'],
   ['validation_error', 'A API recusou os dados enviados.'],
   ['order_not_found', 'Pedido não encontrado.'],
+  ['unauthenticated', 'Sua sessão terminou. Entre de novo.'],
+  ['session_expired', 'Sua sessão terminou. Entre de novo.'],
+  ['invalid_credentials', 'E-mail ou senha incorretos.'],
+  ['email_already_registered', 'Já existe uma conta com este e-mail.'],
+  [
+    'login_rate_limited',
+    'Foram feitas muitas tentativas com este e-mail. Aguarde 5 minutos e tente de novo.',
+  ],
   [
     'assistant_failed',
     'O assistente não conseguiu responder. Tente de novo em instantes.',

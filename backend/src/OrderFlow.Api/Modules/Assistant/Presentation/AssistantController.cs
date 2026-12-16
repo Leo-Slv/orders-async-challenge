@@ -10,6 +10,7 @@ namespace OrderFlow.Api.Modules.Assistant.Presentation;
 
 [ApiController]
 [Route("assistant")]
+[ProducesResponseType<ApiProblem>(StatusCodes.Status401Unauthorized, ApiProblems.ContentType)]
 [ProducesResponseType<ApiProblem>(StatusCodes.Status500InternalServerError, ApiProblems.ContentType)]
 public sealed class AssistantController(AskQuestionUseCase askQuestion) : ControllerBase
 {

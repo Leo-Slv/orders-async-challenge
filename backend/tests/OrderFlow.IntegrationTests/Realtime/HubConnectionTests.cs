@@ -84,7 +84,7 @@ public sealed class HubConnectionTests
         await using var api = CreateApi(WebOrigin);
         using var client = api.CreateClient();
         await using var connection = new HubConnectionBuilder()
-            .WithUrl(new Uri(client.BaseAddress!, HubClient.Path), transport)
+            .WithUrl(new Uri(client.BaseAddress!, HubClient.AuthenticatedPath), transport)
             .Build();
 
         var connecting = () => connection.StartAsync(Cancellation);
@@ -130,7 +130,7 @@ public sealed class HubConnectionTests
     }
 
     private static Uri HubAddress(HttpClient client) =>
-        new UriBuilder(new Uri(client.BaseAddress!, HubClient.Path)) { Scheme = "ws" }.Uri;
+        new UriBuilder(new Uri(client.BaseAddress!, HubClient.AuthenticatedPath)) { Scheme = "ws" }.Uri;
 
     private static ApiFactory CreateApi(string webOrigin)
     {
