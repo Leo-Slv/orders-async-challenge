@@ -99,6 +99,7 @@ test('an order can be created and opened only with the keyboard', async ({
   await page.goto('/');
   await tabTo(page.getByRole('link', { name: 'OrderFlow' }));
   await tabTo(page.getByRole('link', { name: 'Documentação da API' }));
+  await tabTo(page.getByRole('button', { name: 'Sair' }));
   await tabTo(newOrder);
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Cliente')).toBeFocused();

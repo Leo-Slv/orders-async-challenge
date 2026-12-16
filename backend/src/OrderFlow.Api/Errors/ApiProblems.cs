@@ -30,6 +30,42 @@ internal static class ApiProblems
         Code = "order_not_found",
     };
 
+    public static ApiProblem EmailAlreadyRegistered() => new()
+    {
+        Title = "Já existe uma conta com este e-mail.",
+        Status = StatusCodes.Status409Conflict,
+        Code = "email_already_registered",
+    };
+
+    /// <summary>The same for an unknown e-mail and for a wrong password.</summary>
+    public static ApiProblem InvalidCredentials() => new()
+    {
+        Title = "E-mail ou senha incorretos.",
+        Status = StatusCodes.Status401Unauthorized,
+        Code = "invalid_credentials",
+    };
+
+    public static ApiProblem LoginRateLimited() => new()
+    {
+        Title = "Muitas tentativas de login em pouco tempo.",
+        Status = StatusCodes.Status429TooManyRequests,
+        Code = "login_rate_limited",
+    };
+
+    public static ApiProblem RefreshConflict() => new()
+    {
+        Title = "A sessão acabou de ser renovada por outra requisição.",
+        Status = StatusCodes.Status409Conflict,
+        Code = "refresh_conflict",
+    };
+
+    public static ApiProblem SessionExpired() => new()
+    {
+        Title = "A sessão terminou.",
+        Status = StatusCodes.Status401Unauthorized,
+        Code = "session_expired",
+    };
+
     public static ApiProblem InternalError() => new()
     {
         Title = "Ocorreu um erro inesperado.",
@@ -61,6 +97,12 @@ internal static class ApiProblems
     /// <summary>Describes a status set by the framework without a body, or returns null if it is not known.</summary>
     public static ApiProblem? FromStatusCode(int statusCode) => statusCode switch
     {
+        StatusCodes.Status401Unauthorized => new ApiProblem
+        {
+            Title = "É preciso entrar para acessar este endereço.",
+            Status = statusCode,
+            Code = "unauthenticated",
+        },
         StatusCodes.Status404NotFound => new ApiProblem
         {
             Title = "Endereço não encontrado.",
@@ -79,7 +121,7 @@ internal static class ApiProblems
             Status = statusCode,
             Code = "unsupported_media_type",
         },
-        // Only the questions have a limit.
+        // Only the questions have a limit of the framework.
         StatusCodes.Status429TooManyRequests => new ApiProblem
         {
             Title = "Muitas perguntas em pouco tempo.",

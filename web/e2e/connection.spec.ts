@@ -45,7 +45,7 @@ test('a failed creation keeps the values and is never sent again', async ({
   const customer = uniqueName('Sem rede');
   let posts = 0;
   page.on('request', (request) => {
-    if (request.method() === 'POST') {
+    if (request.method() === 'POST' && request.url() === `${API_URL}/orders`) {
       posts++;
     }
   });

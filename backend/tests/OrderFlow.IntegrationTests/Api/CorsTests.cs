@@ -18,13 +18,14 @@ public sealed class CorsTests(PostgresServer postgres)
     {
         await using var api = CreateApi(WebOrigin);
 
-        using var response = await PreflightAsync(api, WebOrigin, "POST", "content-type");
+        using var response = await PreflightAsync(api, WebOrigin, "POST", "authorization,content-type");
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         AllowedOrigin(response).Should().Be(WebOrigin);
         Header(response, "Access-Control-Allow-Methods").Should().Be("GET,POST");
-        Header(response, "Access-Control-Allow-Headers").Should().Be("Content-Type");
-        Header(response, "Access-Control-Allow-Credentials").Should().BeNull();
+        Header(response, "Access-Control-Allow-Headers").Should().Be("Content-Type,Authorization");
+        Header(response, "Access-Control-Allow-Credentials").Should().Be("true");
+        Header(response, "Access-Control-Max-Age").Should().Be("3600");
     }
 
     [Fact]
@@ -32,10 +33,10 @@ public sealed class CorsTests(PostgresServer postgres)
     {
         await using var api = CreateApi(WebOrigin);
 
-        using var response = await PreflightAsync(api, WebOrigin, "DELETE", "authorization");
+        using var response = await PreflightAsync(api, WebOrigin, "DELETE", "x-other");
 
         Header(response, "Access-Control-Allow-Methods").Should().Be("GET,POST");
-        Header(response, "Access-Control-Allow-Headers").Should().Be("Content-Type");
+        Header(response, "Access-Control-Allow-Headers").Should().Be("Content-Type,Authorization");
     }
 
     [Theory]
@@ -71,7 +72,22 @@ public sealed class CorsTests(PostgresServer postgres)
 
         ((int)response.StatusCode).Should().Be(status);
         AllowedOrigin(response).Should().Be(WebOrigin);
-        Header(response, "Access-Control-Allow-Credentials").Should().BeNull();
+        Header(response, "Access-Control-Allow-Credentials").Should().Be("true");
+    }
+
+    /// <summary>Without it, the page could not tell that it has to renew the session from a lost network.</summary>
+    [Fact]
+    public async Task Refusal_for_lack_of_a_token_is_readable_by_the_web_origin()
+    {
+        await using var api = CreateApi(WebOrigin);
+        using var client = api.CreateAnonymousClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/orders");
+        request.Headers.Add("Origin", WebOrigin);
+
+        using var response = await client.SendAsync(request, Cancellation);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        AllowedOrigin(response).Should().Be(WebOrigin);
     }
 
     [Fact]

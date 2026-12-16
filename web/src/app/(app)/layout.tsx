@@ -1,17 +1,23 @@
 import type { ReactNode } from 'react';
 
 import { SiteHeader } from '@/components/site-header';
+import { RequireSession } from '@/features/auth/components/require-session';
+import { UserMenu } from '@/features/auth/components/user-menu';
 import { OrdersRealtimeProvider } from '@/features/orders/realtime/realtime-provider';
 import { QueryProvider } from '@/lib/query/query-provider';
 
-/** Everything that talks to the API. The pages of the other group have no access to it. */
+/** Everything that needs a session. Each one has its own data and connection, which end with it. */
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <SiteHeader />
-      <QueryProvider>
-        <OrdersRealtimeProvider>{children}</OrdersRealtimeProvider>
-      </QueryProvider>
+      <SiteHeader>
+        <UserMenu />
+      </SiteHeader>
+      <RequireSession>
+        <QueryProvider>
+          <OrdersRealtimeProvider>{children}</OrdersRealtimeProvider>
+        </QueryProvider>
+      </RequireSession>
     </>
   );
 }

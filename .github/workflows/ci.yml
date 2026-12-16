@@ -66,7 +66,7 @@ jobs:
   stack:
     name: Compose stack
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -107,20 +107,42 @@ jobs:
             sleep 1
           done
           exit 1
+      - name: Check that the orders, the assistant and the hub need a token
+        run: |
+          for path in /orders /orders/0193c8f2-7a1e-7c3b-9d54-000000000000 /assistant /hubs/orders; do
+            status="$(curl -sS -o /dev/null -w '%{http_code}' "http://localhost:8080$path")"
+            echo "GET $path: $status"
+            test "$status" = 401
+          done
+      - name: Check that only the API knows about the tokens
+        run: |
+          for service in postgres rabbitmq worker web pgadmin jaeger migrate; do
+            environment="$(docker inspect --format '{{.Config.Env}}' "$(docker compose ps -aq "$service")")"
+            if grep -qi jwt <<< "$environment"; then echo "$service has it"; exit 1; fi
+          done
+      # Each step below registers its own user, because the token lasts for 15 minutes.
       - name: Create an order and read it back
         run: |
-          created="$(curl -fsS http://localhost:8080/orders \
+          token="$(curl -fsS http://localhost:8080/auth/register -H 'Content-Type: application/json' \
+            -d '{"name":"Maria Silva","email":"create@example.com","password":"only-for-this-run"}' \
+            | jq -er '.accessToken')"
+          api() { curl -fsS -H "Authorization: Bearer $token" "$@"; }
+          created="$(api http://localhost:8080/orders \
             -H 'Content-Type: application/json' \
             -d '{"customer":"Maria Silva","product":"Teclado","amount":199.90}')"
           echo "$created"
           id="$(jq -er '.id' <<< "$created")"
-          curl -fsS "http://localhost:8080/orders/$id" \
+          api "http://localhost:8080/orders/$id" \
             | jq -e '.customer == "Maria Silva" and .amount == 199.90 and (.history | length) >= 1'
-          curl -fsS http://localhost:8080/orders | jq -e --arg id "$id" 'any(.[]; .id == $id)'
+          api http://localhost:8080/orders | jq -e --arg id "$id" 'any(.[]; .id == $id)'
       - name: Check that the assistant is turned off without a key
         run: |
-          curl -fsS http://localhost:8080/assistant | jq -e '.available == false'
+          token="$(curl -fsS http://localhost:8080/auth/register -H 'Content-Type: application/json' \
+            -d '{"name":"Maria Silva","email":"assistant@example.com","password":"only-for-this-run"}' \
+            | jq -er '.accessToken')"
+          curl -fsS -H "Authorization: Bearer $token" http://localhost:8080/assistant | jq -e '.available == false'
           status="$(curl -sS -o answer.json -w '%{http_code}' http://localhost:8080/assistant/questions \
+            -H "Authorization: Bearer $token" \
             -H 'Content-Type: application/json' -d '{"question":"Quantos pedidos temos hoje?"}')"
           cat answer.json
           test "$status" = 503
@@ -136,6 +158,11 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm run test:e2e
+      - name: Test the screens while real tokens expire
+        run: |
+          JWT_LIFETIME_MINUTES=1 docker compose up -d --no-deps --wait --wait-timeout 120 api
+          (cd web && E2E_SHORT_TOKENS=true npx playwright test expiration --project=desktop)
+          docker compose up -d --no-deps --wait --wait-timeout 120 api
       - name: Keep the browser test report
         if: failure()
         uses: actions/upload-artifact@v7
@@ -151,14 +178,18 @@ jobs:
         run: docker compose up -d --no-recreate --wait --wait-timeout 120 --scale worker=2 worker
       - name: Process orders until completion
         run: |
+          token="$(curl -fsS http://localhost:8080/auth/register -H 'Content-Type: application/json' \
+            -d '{"name":"Maria Silva","email":"process@example.com","password":"only-for-this-run"}' \
+            | jq -er '.accessToken')"
+          api() { curl -fsS -H "Authorization: Bearer $token" "$@"; }
           create() {
-            curl -fsS http://localhost:8080/orders \
+            api http://localhost:8080/orders \
               -H 'Content-Type: application/json' \
               -d '{"customer":"Maria Silva","product":"Teclado","amount":199.90}' | jq -er '.id'
           }
           wait_completed() {
             for _ in $(seq 60); do
-              order="$(curl -fsS "http://localhost:8080/orders/$1")"
+              order="$(api "http://localhost:8080/orders/$1")"
               if jq -e '.status == "Completed"' <<< "$order" > /dev/null; then
                 # One entry per status, whatever happened on the way.
                 jq -e '[.history[].status] == ["Pending", "Processing", "Completed"]' <<< "$order"
@@ -183,7 +214,7 @@ jobs:
           echo "With the broker down while the order is created"
           docker compose stop rabbitmq
           id="$(create)"
-          curl -fsS "http://localhost:8080/orders/$id" | jq -e '.status == "Pending"'
+          api "http://localhost:8080/orders/$id" | jq -e '.status == "Pending"'
           docker compose start rabbitmq
           wait_completed "$id"
 

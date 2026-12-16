@@ -1,12 +1,16 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToString } from 'react-dom/server';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { stubFetch } from '@/test/http';
+import { jsonResponse, networkFailure, stubFetch } from '@/test/http';
+import { router } from '@/test/router';
+import { sessionBody } from '@/test/session';
 
 import { LoginForm } from './login-form';
 import { RegisterForm } from './register-form';
+
+vi.mock('next/navigation', () => import('@/test/router'));
 
 // Made-up values: the domain is reserved for examples, and the passwords are only a length.
 const EMAIL = 'maria@example.com';
@@ -17,7 +21,13 @@ let fetchMock: ReturnType<typeof stubFetch>;
 
 beforeEach(() => {
   fetchMock = stubFetch();
+  router.replace.mockReset();
+  window.history.replaceState(null, '', '/login');
 });
+
+const problem = (status: number, code: string, errors?: object) =>
+  jsonResponse({ status, code, errors }, status);
+const sent = () => fetchMock.mock.calls.at(-1) ?? [];
 
 const name = () => screen.getByLabelText('Nome');
 const email = () => screen.getByLabelText('E-mail');
@@ -41,22 +51,67 @@ describe('login', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('says that it is not available yet, keeps the values and sends nothing', async () => {
+  it.each([
+    ['/login', '/'],
+    ['/login?next=%2Forders%2Fabc', '/orders/abc'],
+    ['/login?next=https%3A%2F%2Fexample.com', '/'],
+  ])('enters from %s and goes to %s', async (address, destination) => {
+    window.history.replaceState(null, '', address);
+    const answer = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValue(answer.promise);
+    const user = userEvent.setup();
+    render(<LoginForm />);
+    await user.type(email(), ` ${EMAIL} `);
+    await user.type(password(), `${SHORT}{Enter}{Enter}`);
+
+    const pending = await screen.findByRole('button', { name: 'Entrando…' });
+    expect(pending).toBeDisabled();
+    expect(email()).toHaveAttribute('readonly');
+    answer.resolve(jsonResponse(sessionBody()));
+
+    await waitFor(() =>
+      expect(router.replace.mock.calls).toEqual([[destination]]),
+    );
+    expect(pending).toBeDisabled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sent()[0]).toBe('http://localhost:8080/auth/login');
+    expect(sent()[1]).toMatchObject({
+      credentials: 'include',
+      body: JSON.stringify({ email: EMAIL, password: SHORT }),
+    });
+  });
+
+  it.each([
+    [
+      () => Promise.resolve(problem(401, 'invalid_credentials')),
+      'E-mail ou senha incorretos.',
+    ],
+    [
+      () => Promise.resolve(problem(429, 'login_rate_limited')),
+      'Foram feitas muitas tentativas com este e-mail.',
+    ],
+    [
+      () => Promise.reject(networkFailure()),
+      'Não foi possível conectar à API.',
+    ],
+  ])('keeps the values after a failure, %#', async (answer, message) => {
+    fetchMock.mockImplementation(answer);
     const user = userEvent.setup();
     render(<LoginForm />);
     await user.type(email(), EMAIL);
     await user.type(password(), `${SHORT}{Enter}`);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('O login ainda não está disponível.');
+    expect(alert).toHaveTextContent(message);
     expect(alert).toHaveFocus();
     expect(email()).toHaveValue(EMAIL);
     expect(password()).toHaveValue(SHORT);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
 
     await user.click(submit());
     await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(screen.getByRole('alert')).not.toBe(alert);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
     await user.type(email(), '!');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -106,16 +161,50 @@ describe('registration', () => {
     );
   });
 
-  it('says that it is not available yet, and sends nothing', async () => {
+  async function fillAndSend() {
     const user = userEvent.setup();
     render(<RegisterForm />);
     await user.type(name(), 'Maria');
     await user.type(email(), EMAIL);
     await user.type(password(), `${LONG_ENOUGH}{Enter}`);
+  }
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'A criação de contas ainda não está disponível.',
+  it('creates the account and enters', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(sessionBody(), 201));
+    await fillAndSend();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+    expect(sent()[0]).toBe('http://localhost:8080/auth/register');
+    expect(sent()[1]?.body).toBe(
+      JSON.stringify({ name: 'Maria', email: EMAIL, password: LONG_ENOUGH }),
     );
-    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows an e-mail already in use in its own field', async () => {
+    fetchMock.mockResolvedValue(problem(409, 'email_already_registered'));
+    await fillAndSend();
+
+    await waitFor(() => expect(email()).toHaveFocus());
+    expect(email()).toHaveAccessibleDescription(
+      'Já existe uma conta com este e-mail.',
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(password()).toHaveValue(LONG_ENOUGH);
+  });
+
+  it('shows what only the API refused in each field', async () => {
+    fetchMock.mockResolvedValue(
+      problem(400, 'validation_error', {
+        name: ['Nome recusado.'],
+        password: ['Senha recusada.'],
+      }),
+    );
+    await fillAndSend();
+
+    await waitFor(() => expect(name()).toHaveFocus());
+    expect(name()).toHaveAccessibleDescription('Nome recusado.');
+    expect(password()).toHaveAccessibleDescription(
+      'Senha recusada. Use pelo menos 8 caracteres.',
+    );
   });
 });

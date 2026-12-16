@@ -1,22 +1,7 @@
-import { z } from 'zod';
+import { endSession, getAccessToken, renewAfter } from '@/lib/auth/session';
 
-import { env } from '@/lib/env';
-
-import { ApiError, type ClientErrorCode } from './api-error';
-
-export const REQUEST_TIMEOUT_MS = 10_000;
-
-const problemSchema = z.object({
-  code: z.string(),
-  errors: z.record(z.string(), z.array(z.string())).nullish(),
-});
-
-interface RequestOptions<T> {
-  schema: z.ZodType<T>;
-  signal?: AbortSignal;
-  /** Only for what may take longer than usual. */
-  timeoutMs?: number;
-}
+import { ApiError } from './api-error';
+import { jsonPost, request, type RequestOptions } from './request';
 
 export function apiGet<T>(
   path: string,
@@ -30,92 +15,47 @@ export function apiPost<T>(
   body: unknown,
   options: RequestOptions<T>,
 ): Promise<T> {
-  return send(
-    path,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-    options,
-  );
+  return send(path, jsonPost(body), options);
 }
 
+/**
+ * With an expired token, renews the session once and repeats the request. It is safe even for what creates
+ * something, because the API refused the first one before doing anything.
+ */
 async function send<T>(
   path: string,
   init: RequestInit,
-  { schema, signal, timeoutMs = REQUEST_TIMEOUT_MS }: RequestOptions<T>,
+  options: RequestOptions<T>,
 ): Promise<T> {
-  const { status, ok, text } = await exchange(path, init, timeoutMs, signal);
-  const body = parseJson(text);
-
-  if (!ok) {
-    const problem = problemSchema.safeParse(body);
-    throw problem.success
-      ? new ApiError({
-          status,
-          code: problem.data.code,
-          fieldErrors: problem.data.errors ?? undefined,
-        })
-      : clientError('invalid_response', status);
-  }
-
-  const result = schema.safeParse(body);
-  if (!result.success) {
-    throw clientError('invalid_response', status, result.error);
-  }
-
-  return result.data;
-}
-
-/** Reads the body here too, because the timeout and the network failures also apply to it. */
-async function exchange(
-  path: string,
-  init: RequestInit,
-  timeoutMs: number,
-  signal?: AbortSignal,
-) {
-  const timeout = AbortSignal.timeout(timeoutMs);
-
+  const token = getAccessToken();
   try {
-    const response = await fetch(`${env.apiUrl}${path}`, {
-      ...init,
-      cache: 'no-store',
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    });
-
-    return {
-      status: response.status,
-      ok: response.ok,
-      text: await response.text(),
-    };
-  } catch (cause) {
-    // Cancelled by the caller, which is not a failure to report.
-    if (signal?.aborted) {
-      throw cause;
+    return await request(path, withToken(init, token), options);
+  } catch (error) {
+    if (!isUnauthenticated(error)) {
+      throw error;
     }
-
-    throw clientError(
-      timeout.aborted ? 'timeout' : 'network_error',
-      null,
-      cause,
-    );
   }
-}
 
-function parseJson(text: string): unknown {
+  const renewed = await renewAfter(token);
   try {
-    return JSON.parse(text);
-  } catch {
-    // Undefined matches no schema, so it becomes an invalid response.
-    return undefined;
+    return await request(path, withToken(init, renewed), options);
+  } catch (error) {
+    if (isUnauthenticated(error)) {
+      endSession('expired');
+    }
+    throw error;
   }
 }
 
-function clientError(
-  code: ClientErrorCode,
-  status: number | null,
-  cause?: unknown,
-) {
-  return new ApiError({ status, code, cause });
+function withToken(init: RequestInit, token: string | null): RequestInit {
+  return token === null
+    ? init
+    : {
+        ...init,
+        headers: { ...init.headers, Authorization: `Bearer ${token}` },
+      };
+}
+
+function isUnauthenticated(error: unknown) {
+  return error instanceof ApiError && error.status === 401;
 }

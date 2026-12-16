@@ -17,10 +17,16 @@ docker compose up --build
 
 No Linux ou macOS, use `cp .env.example .env`.
 
+Depois, abra <http://localhost:3000> e clique em **Criar conta**: não há usuário pronto nem
+confirmação por e-mail.
+
+**Já tinha um `.env`?** Copie do `.env.example` as variáveis `JWT_SIGNING_KEY` e
+`JWT_LIFETIME_MINUTES`. Sem elas, a stack não sobe, e o erro diz qual falta.
+
 | Serviço | Endereço | Acesso |
 | --- | --- | --- |
-| Front-end | <http://localhost:3000> | livre |
-| API (Scalar) | <http://localhost:8080/scalar> | livre |
+| Front-end | <http://localhost:3000> | sua conta |
+| API (Scalar) | <http://localhost:8080/scalar> | documentação livre; pedidos com token |
 | RabbitMQ (painel) | <http://localhost:15672> | `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS` |
 | pgAdmin | <http://localhost:5050> | `PGADMIN_DEFAULT_EMAIL` e `PGADMIN_DEFAULT_PASSWORD` |
 | Jaeger | <http://localhost:16686> | livre |
@@ -40,8 +46,8 @@ chamar a API a partir da origem definida em `WEB_ORIGIN`.
   **Novo pedido** e, com chave de IA, o painel do assistente.
 - **Detalhe** (`/orders/{id}`): dados do pedido e linha do tempo, com o horário
   de cada status.
-- **Login** (`/login`) e **registro** (`/register`): só o visual e a validação dos campos.
-  Ainda não há autenticação: nada é enviado, e os pedidos são abertos a quem acessar o site.
+- **Login** (`/login`) e **registro** (`/register`): sem uma sessão, as outras telas levam ao
+  login, que depois devolve ao pedido aberto.
 
 O visual segue a referência em [docs/design](docs/design/README.md).
 
@@ -64,8 +70,7 @@ Limitações conhecidas:
 - Medido na stack local, sem outras cargas, da mudança gravada até a tela: mediana de 0,6 s
   e máximo de 1,1 s em 20 mudanças. O relay consulta a outbox a cada segundo, e um disco
   muito disputado aumenta esse tempo.
-- Os avisos supõem uma única instância da API.
-
+- Os avisos e o limite de login supõem uma única instância da API.
 - A lista não tem paginação. Com 1.000 pedidos, ela aparece em menos de 1 segundo em
   um computador comum, mas a rolagem pode engasgar em aparelhos lentos enquanto
   centenas deles estiverem em andamento.
@@ -73,6 +78,41 @@ Limitações conhecidas:
   foi verificado.
 - Um endereço com codificação inválida, como `/orders/%E0%A4%A`, recebe o erro 500
   padrão do Next.js, e não a tela de pedido não encontrado.
+
+### Autenticação
+
+Ver e criar pedidos exige uma conta. Todo usuário vê todos os pedidos: não há perfis, nem vínculo
+entre pedido e usuário.
+
+- O **token de acesso** (JWT) vale 15 minutos e fica só na memória da página. A tela o renova
+  sozinha, sem interromper o uso.
+- O **refresh token** fica em um cookie que o JavaScript não lê e só serve uma vez: cada renovação
+  o troca. Um token antigo, reapresentado 10 segundos depois ou mais, encerra a sessão.
+- A sessão dura 7 dias desde o login. **Sair** a encerra no servidor e nas outras abas.
+- São aceitas 5 tentativas de login por e-mail a cada 5 minutos.
+
+| Método | Rota | Resultado |
+| --- | --- | --- |
+| POST | `/auth/register` | cria a conta e abre a sessão |
+| POST | `/auth/login` | abre a sessão |
+| POST | `/auth/refresh` | troca o cookie e devolve outro token de acesso |
+| POST | `/auth/logout` | encerra a sessão |
+
+A `JWT_SIGNING_KEY` do `.env.example` é pública e só serve para rodar o projeto na própria máquina.
+Para gerar outra no PowerShell:
+
+```powershell
+$bytes = [byte[]]::new(48); [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes); [Convert]::ToBase64String($bytes)
+```
+
+Limitações conhecidas:
+
+- O registro informa quando um e-mail já tem conta. O login, não.
+- Depois de sair, um token de acesso já emitido ainda vale até expirar.
+- Quem repetir o e-mail de outra pessoa pode bloquear o login dela por 5 minutos.
+- Não há recuperação de senha.
+
+O contrato completo está na [spec](docs/specs/shared/auth.md).
 
 ### Saúde dos serviços
 
@@ -107,13 +147,20 @@ funcionam normalmente. Para desligar o tracing, deixe `OTEL_EXPORTER_OTLP_ENDPOI
 | GET | `/orders` | lista todos, do mais recente ao mais antigo, sem paginação |
 | GET | `/orders/{id}` | detalha um pedido, com o histórico de status |
 
-O Scalar permite executar as três rotas pelo navegador. No PowerShell:
+As três rotas exigem o token de acesso. No Scalar, execute o registro ou o login e informe o
+`accessToken` recebido em **Authentication**. No PowerShell:
 
 ```powershell
+$account = @{ name = 'Maria Silva'; email = 'maria@example.com'; password = 'uma senha de exemplo' } | ConvertTo-Json
+$session = Invoke-RestMethod -Method Post http://localhost:8080/auth/register -ContentType 'application/json' -Body $account
+$headers = @{ Authorization = "Bearer $($session.accessToken)" }
+
 $body = @{ customer = 'Maria Silva'; product = 'Teclado'; amount = 199.90 } | ConvertTo-Json
-$order = Invoke-RestMethod -Method Post http://localhost:8080/orders -ContentType 'application/json' -Body $body
-Invoke-RestMethod "http://localhost:8080/orders/$($order.id)"
+$order = Invoke-RestMethod -Method Post http://localhost:8080/orders -Headers $headers -ContentType 'application/json' -Body $body
+Invoke-RestMethod "http://localhost:8080/orders/$($order.id)" -Headers $headers
 ```
+
+Se a conta já existir, troque `register` por `login`.
 
 O JSON usa nomes em inglês; a interface os exibe em português:
 
@@ -133,6 +180,8 @@ Erros usam ProblemDetails com um `code` estável, como `validation_error` ou
 
 ### Problemas comuns
 
+- **`required variable JWT_SIGNING_KEY is missing`:** o `.env` é anterior à autenticação. Copie as
+  duas variáveis `JWT_` do `.env.example`.
 - **Porta em uso:** altere a porta no `.env`. Ao mudar `API_PORT`, ajuste também
   `NEXT_PUBLIC_API_URL` e suba com `--build`, pois essa URL é incorporada ao
   front-end durante o build.
@@ -152,7 +201,9 @@ flowchart LR
     browser[Navegador<br/>telas do Next.js] -->|cria e consulta pedidos| api[Api]
     api -.->|aviso de mudança<br/>SignalR| browser
     api -.->|pergunta e totais<br/>só com chave de IA| openai[OpenAI]
+    browser -->|registro, login e renovação<br/>da sessão| api
     api -->|pedido, histórico e outbox<br/>em uma transação| db[(PostgreSQL)]
+    api -->|usuários e sessões| db
     db -->|mensagens pendentes| relay[Relay]
     relay -->|OrderCreated| queue[[Fila de pedidos]]
     relay -->|OrderStatusChanged| notifications[[Fila de avisos]]
@@ -234,6 +285,15 @@ a move é o próprio broker, e o motivo aparece em `x-last-death-reason` como
 | Testcontainers | PostgreSQL e RabbitMQ reais, criados e descartados a cada execução |
 | Golden tests | respostas, mensagens, avisos e OpenAPI comparados com arquivos aprovados à mão; o front-end valida seus contratos com eles |
 
+### Autenticação e senhas
+
+| Tecnologia | Por quê |
+| --- | --- |
+| `JwtBearer`, do ASP.NET Core | valida o token nas rotas e no hub, sem código próprio de criptografia |
+| `PasswordHasher`, do ASP.NET Core | PBKDF2 com salt, e o custo gravado em cada hash permite aumentá-lo depois |
+
+O Worker não participa: quem está autorizado é verificado só na API, e as mensagens não levam usuário.
+
 ### Assistente de IA
 
 | Tecnologia | Por quê |
@@ -292,12 +352,20 @@ Docker, defina-a em `web/.env.local` (ignorado pelo Git):
 NEXT_PUBLIC_API_URL=http://localhost:8080
 ```
 
-Os testes no navegador usam a stack em execução, criam pedidos nela e não os
+Os testes no navegador usam a stack em execução, criam usuários e pedidos nela e não os
 apagam. Na primeira vez, instale o Chromium:
 
 ```powershell
 npx playwright install chromium
 npm run test:e2e
+```
+
+Dois deles esperam um token expirar de verdade e só rodam com uma API de tokens curtos:
+
+```powershell
+$env:JWT_LIFETIME_MINUTES = '1'; docker compose up -d --no-deps --wait api
+$env:E2E_SHORT_TOKENS = 'true'; npx playwright test expiration
+Remove-Item Env:JWT_LIFETIME_MINUTES, Env:E2E_SHORT_TOKENS; docker compose up -d --no-deps --wait api
 ```
 
 O CI executa essas verificações e também sobe a stack completa.

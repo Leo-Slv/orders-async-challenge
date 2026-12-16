@@ -6,10 +6,13 @@ using OrderFlow.Api.Errors;
 using OrderFlow.Api.Health;
 using OrderFlow.Api.Modules.Assistant.Infrastructure;
 using OrderFlow.Api.Modules.Assistant.Presentation;
+using OrderFlow.Api.Modules.Auth.Infrastructure;
+using OrderFlow.Api.Modules.Auth.Presentation;
 using OrderFlow.Api.Modules.Orders.Presentation;
 using OrderFlow.Api.Modules.Orders.Presentation.Realtime;
 using OrderFlow.Api.Tracing;
 using OrderFlow.Core.Modules.Assistant;
+using OrderFlow.Core.Modules.Auth;
 using OrderFlow.Core.Modules.Messaging;
 using OrderFlow.Core.Modules.Orders;
 using OrderFlow.Core.Shared.Postgres;
@@ -24,6 +27,9 @@ builder.Services.AddOrderRealtime();
 builder.Services.AddAssistantModule();
 builder.Services.AddOpenAiLanguageModel(builder.Configuration);
 builder.Services.AddQuestionLimit();
+builder.Services.AddAuthModule(builder.Configuration);
+builder.Services.AddTokenAuthentication(builder.Configuration);
+builder.Services.AddSingleton(provider => new RefreshCookie(provider.GetRequiredService<WebOrigin>()));
 builder.Services.AddTracing(
     builder.Configuration,
     "orderflow-api",
@@ -38,7 +44,11 @@ builder.Services.AddErrorHandling();
 // The controllers read the first options; the OpenAPI document and UseErrorHandling read the second.
 builder.Services.AddControllers().AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions));
 builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
-builder.Services.AddOpenApi(options => options.AddCreateOrderRequest().AddAskQuestionRequest());
+builder.Services.AddOpenApi(options => options
+    .AddCreateOrderRequest()
+    .AddAskQuestionRequest()
+    .AddAuthRequests()
+    .AddBearerSecurity());
 
 var app = builder.Build();
 
@@ -46,9 +56,15 @@ var app = builder.Build();
 app.UseCors();
 app.UseErrorHandling();
 app.UseWebOriginCheck(OrderRealtime.Path);
+app.UseWebOriginCheck(AuthController.RefreshPath);
+app.UseWebOriginCheck(AuthController.LogoutPath);
+app.UseAuthentication();
+app.UseAuthorization();
+// After the authorization, so that a refused question does not count.
 app.UseRateLimiter();
 
-app.MapControllers();
+// Every controller is protected, unless it says otherwise.
+app.MapControllers().RequireAuthorization();
 app.MapOrderRealtime();
 app.MapHealthEndpoints();
 app.MapOpenApi();

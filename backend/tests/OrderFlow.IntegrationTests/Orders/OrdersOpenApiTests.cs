@@ -8,20 +8,27 @@ public sealed class OrdersOpenApiTests(PostgresServer postgres)
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData("post", "/orders", "201,400,415,500")]
-    [InlineData("get", "/orders", "200,500")]
-    [InlineData("get", "/orders/{id}", "200,400,404,500")]
-    [InlineData("get", "/assistant", "200,500")]
-    [InlineData("post", "/assistant/questions", "200,400,415,429,500,502,503,504")]
+    [InlineData("post", "/orders", "201,400,401,415,500")]
+    [InlineData("get", "/orders", "200,401,500")]
+    [InlineData("get", "/orders/{id}", "200,400,401,404,500")]
+    [InlineData("get", "/assistant", "200,401,500")]
+    [InlineData("post", "/assistant/questions", "200,400,401,415,429,500,502,503,504")]
+    [InlineData("post", "/auth/register", "201,400,409,415,500")]
+    [InlineData("post", "/auth/login", "200,400,401,415,429,500")]
+    [InlineData("post", "/auth/refresh", "200,401,409,500")]
+    [InlineData("post", "/auth/logout", "204,500")]
     public async Task Each_endpoint_documents_the_statuses_it_returns(string method, string path, string statuses)
     {
         await using var api = await OrdersApi.StartAsync(postgres);
         var document = await ReadDocumentAsync(api);
 
-        var responses = document["paths"]![path]![method]!["responses"]!.AsObject();
+        var operation = document["paths"]![path]![method]!;
+        var responses = operation["responses"]!.AsObject();
 
+        (operation["security"] is not null).Should().Be(
+            !path.StartsWith("/auth/", StringComparison.Ordinal), "only the authentication is public");
         responses.Select(response => response.Key).Order().Should().Equal(statuses.Split(','));
-        foreach (var (status, response) in responses)
+        foreach (var (status, response) in responses.Where(item => item.Key != "204"))
         {
             response!["content"]!.AsObject().Select(content => content.Key).Should().Equal(
                 status[0] == '2' ? "application/json" : "application/problem+json");

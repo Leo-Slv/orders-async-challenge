@@ -3,6 +3,9 @@
 Status: aprovada em 2026-12-15.
 Plano: [orders-core-implementation-plan.md](orders-core-implementation-plan.md).
 
+> **Atualização da fase 9:** as três rotas exigem token e, sem ele, respondem `401`. Veja
+> [autenticação](../shared/auth.md).
+
 ## O que
 
 A API passa a criar, listar e detalhar pedidos, gravados no PostgreSQL:

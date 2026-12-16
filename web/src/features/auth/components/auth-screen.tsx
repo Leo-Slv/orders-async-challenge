@@ -57,10 +57,6 @@ export function AuthScreen({
               {other.label}
             </Link>
           </p>
-          <p className="text-center text-[0.8125rem] text-muted-foreground">
-            Por enquanto, os pedidos são abertos: não é preciso entrar para
-            vê-los.
-          </p>
         </div>
       </main>
     </div>

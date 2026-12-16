@@ -122,7 +122,10 @@ public sealed class RealtimeTests(PostgresServer postgres, RabbitMqServer broker
         await WaitForHealthAsync(environment, "Healthy");
         // Without the SignalR client, which would hide the text that the browser receives.
         using var socket = new ClientWebSocket();
-        var address = new UriBuilder(new Uri(environment.Client.BaseAddress!, HubClient.Path)) { Scheme = "ws" }.Uri;
+        var address = new UriBuilder(new Uri(environment.Client.BaseAddress!, HubClient.AuthenticatedPath))
+        {
+            Scheme = "ws",
+        }.Uri;
         await socket.ConnectAsync(address, Cancellation);
         await socket.SendAsync(
             Encoding.UTF8.GetBytes("{\"protocol\":\"json\",\"version\":1}\u001e"),

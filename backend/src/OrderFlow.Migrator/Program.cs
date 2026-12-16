@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using OrderFlow.Core.Modules.Auth;
+using OrderFlow.Core.Modules.Auth.Infrastructure.Persistence;
 using OrderFlow.Core.Modules.Orders;
 using OrderFlow.Core.Modules.Orders.Infrastructure.Persistence;
 
@@ -10,15 +12,13 @@ try
 {
     var builder = Host.CreateApplicationBuilder(args);
     builder.Services.AddOrdersModule(builder.Configuration);
+    builder.Services.AddAuthDatabase(builder.Configuration);
 
     // The host is never started: this process only needs its configuration, logging and services.
     using var host = builder.Build();
     await using var scope = host.Services.CreateAsyncScope();
-    var database = scope.ServiceProvider.GetRequiredService<OrdersDbContext>().Database;
-
-    // MigrateAsync reads this table before creating it, which logs a misleading error on an empty database.
-    await database.GetService<IHistoryRepository>().CreateIfNotExistsAsync();
-    await database.MigrateAsync();
+    await MigrateAsync(scope.ServiceProvider.GetRequiredService<OrdersDbContext>());
+    await MigrateAsync(scope.ServiceProvider.GetRequiredService<AuthDbContext>());
 
     Console.WriteLine("Database is up to date.");
     return 0;
@@ -34,4 +34,11 @@ catch (Exception exception) when (exception is not HostAbortedException)
     }
 
     return 1;
+}
+
+static async Task MigrateAsync(DbContext context)
+{
+    // MigrateAsync reads this table before creating it, which logs a misleading error on an empty database.
+    await context.Database.GetService<IHistoryRepository>().CreateIfNotExistsAsync();
+    await context.Database.MigrateAsync();
 }

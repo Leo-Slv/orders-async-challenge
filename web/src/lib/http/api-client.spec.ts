@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { readGolden } from '@/test/goldens';
+import { getAccessToken } from '@/lib/auth/session';
 import { jsonResponse, networkFailure, stubFetch } from '@/test/http';
+import { sessionBody, signIn } from '@/test/session';
 
-import { apiGet, apiPost, REQUEST_TIMEOUT_MS } from './api-client';
+import { apiGet, apiPost } from './api-client';
 import { ApiError } from './api-error';
+import { REQUEST_TIMEOUT_MS } from './request';
 
 const schema = z.object({ name: z.string() });
 
@@ -154,6 +157,110 @@ describe('api client', () => {
     caller.abort();
 
     expect(await request).not.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('with a session', () => {
+  const unauthenticated = () =>
+    jsonResponse({ code: 'unauthenticated', status: 401 }, 401);
+  const addressed = (fetchMock: ReturnType<typeof stubFetch>) =>
+    fetchMock.mock.calls.map(
+      ([address, init]) =>
+        `${String(address).slice('http://localhost:8080'.length)} ${new Headers(init?.headers).get('Authorization')}`,
+    );
+
+  it('sends the token, and never the cookie', async () => {
+    const fetchMock = stubFetch();
+    await signIn(fetchMock);
+    fetchMock.mockResolvedValue(jsonResponse({ name: 'a' }));
+
+    await apiPost('/things', {}, { schema });
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.headers).toEqual({
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer first',
+    });
+    expect(init?.credentials).toBeUndefined();
+  });
+
+  it('renews once for every call refused together, and repeats each one', async () => {
+    const fetchMock = stubFetch();
+    await signIn(fetchMock);
+    fetchMock.mockImplementation((address, init) => {
+      if (String(address).endsWith('/auth/refresh')) {
+        return Promise.resolve(jsonResponse(sessionBody('second')));
+      }
+      const token = new Headers(init?.headers).get('Authorization');
+
+      return Promise.resolve(
+        token === 'Bearer second'
+          ? jsonResponse({ name: 'a' })
+          : unauthenticated(),
+      );
+    });
+
+    await expect(
+      Promise.all([
+        apiGet('/a', { schema }),
+        apiGet('/b', { schema }),
+        apiPost('/c', {}, { schema }),
+      ]),
+    ).resolves.toHaveLength(3);
+
+    expect(addressed(fetchMock).sort()).toEqual([
+      '/a Bearer first',
+      '/a Bearer second',
+      '/auth/refresh null',
+      '/b Bearer first',
+      '/b Bearer second',
+      '/c Bearer first',
+      '/c Bearer second',
+    ]);
+  });
+
+  it('does not renew again when another call already did', async () => {
+    const fetchMock = stubFetch();
+    await signIn(fetchMock);
+    const late = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValueOnce(late.promise);
+    const request = apiGet('/late', { schema });
+    await signIn(fetchMock, 'second');
+    fetchMock.mockResolvedValue(jsonResponse({ name: 'a' }));
+    late.resolve(unauthenticated());
+
+    await request;
+
+    expect(addressed(fetchMock)).toEqual(['/late Bearer second']);
+  });
+
+  it('ends the session when the repeated call is also refused', async () => {
+    const fetchMock = stubFetch();
+    await signIn(fetchMock);
+    fetchMock
+      .mockResolvedValueOnce(unauthenticated())
+      .mockResolvedValueOnce(jsonResponse(sessionBody('second')))
+      .mockResolvedValueOnce(unauthenticated());
+
+    expect(await failureOf(apiGet('/things', { schema }))).toMatchObject({
+      status: 401,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(getAccessToken()).toBeNull();
+  });
+
+  it('keeps the session when the renewal does not get an answer', async () => {
+    const fetchMock = stubFetch();
+    await signIn(fetchMock);
+    fetchMock
+      .mockResolvedValueOnce(unauthenticated())
+      .mockRejectedValueOnce(networkFailure());
+
+    expect(await failureOf(apiGet('/things', { schema }))).toMatchObject({
+      code: 'network_error',
+    });
+    expect(getAccessToken()).toBe('first');
   });
 });
 

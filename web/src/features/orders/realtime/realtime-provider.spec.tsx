@@ -191,7 +191,8 @@ describe('updates', () => {
     const beforePolling = fetchMock.mock.calls.length;
 
     await change((hub) => hub.refuse());
-    await advance(1_980);
+    // Counted from the refusal: until then, another connection could still take its place unnoticed.
+    await advance(2_000);
     expect(fetchMock).toHaveBeenCalledTimes(beforePolling + 1);
 
     // The second attempt, 2 seconds after the first one failed.

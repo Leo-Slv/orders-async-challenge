@@ -3,6 +3,9 @@
 Status: aprovada em 2026-12-15.
 Plano: [orders-web-implementation-plan.md](orders-web-implementation-plan.md).
 
+> **Atualização da fase 9:** as telas de pedidos exigem uma sessão, e o CORS passou a aceitar
+> credenciais e o cabeçalho `Authorization`. Veja [autenticação](auth.md).
+
 A spec fica em `shared/` porque, além do front-end, a API precisa liberar o acesso do
 navegador.
 

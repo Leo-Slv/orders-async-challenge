@@ -23,7 +23,15 @@ internal static class OrderRealtime
             .AddMessageHandler<OrderStatusChangedHandler>(OrderStatusChanged.EventName);
     }
 
-    /// <summary>Only WebSocket: where it is blocked, the browser reads the orders periodically.</summary>
-    public static void MapOrderRealtime(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapHub<OrdersHub>(Path, options => options.Transports = HttpTransportType.WebSockets);
+    /// <summary>
+    /// Only WebSocket: where it is blocked, the browser reads the orders periodically. A connection lasts as
+    /// long as its access token, and the browser opens another one with a new token.
+    /// </summary>
+    public static void MapOrderRealtime(this IEndpointRouteBuilder endpoints) => endpoints
+        .MapHub<OrdersHub>(Path, options =>
+        {
+            options.Transports = HttpTransportType.WebSockets;
+            options.CloseOnAuthenticationExpiration = true;
+        })
+        .RequireAuthorization();
 }

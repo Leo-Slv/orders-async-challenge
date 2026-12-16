@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 
 import { TextField } from '@/components/text-field';
 
+import { register } from '../api/auth';
 import { registerSchema, type RegisterValues } from '../schemas/credentials';
 import { AuthForm } from './auth-form';
 import { PasswordField } from './password-field';
@@ -14,19 +15,21 @@ export function RegisterForm() {
     resolver: zodResolver(registerSchema),
     defaultValues: { name: '', email: '', password: '' },
   });
-  const { errors } = form.formState;
+  const { errors, isSubmitting } = form.formState;
 
   return (
     <AuthForm
       form={form}
       submitLabel="Criar conta"
-      unavailable="A criação de contas ainda não está disponível."
+      pendingLabel="Criando conta…"
+      send={register}
     >
       <TextField
         id="name"
         label="Nome"
         autoComplete="name"
         error={errors.name?.message}
+        readOnly={isSubmitting}
         {...form.register('name')}
       />
       <TextField
@@ -36,6 +39,7 @@ export function RegisterForm() {
         autoComplete="email"
         placeholder="voce@empresa.com"
         error={errors.email?.message}
+        readOnly={isSubmitting}
         {...form.register('email')}
       />
       <PasswordField
@@ -44,6 +48,7 @@ export function RegisterForm() {
         autoComplete="new-password"
         hint="Use pelo menos 8 caracteres."
         error={errors.password?.message}
+        readOnly={isSubmitting}
         {...form.register('password')}
       />
     </AuthForm>

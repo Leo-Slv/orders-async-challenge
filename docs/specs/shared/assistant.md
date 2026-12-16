@@ -3,6 +3,9 @@
 Status: aprovada em 2026-12-16.
 Plano: [assistant-implementation-plan.md](assistant-implementation-plan.md).
 
+> **Atualização da fase 9:** as rotas do assistente exigem token. Sem ele, respondem `401`, sem
+> consumir o limite de perguntas. Veja [autenticação](auth.md).
+
 ## O que
 
 1. O usuário pergunta sobre os pedidos em linguagem natural e recebe uma resposta em português,

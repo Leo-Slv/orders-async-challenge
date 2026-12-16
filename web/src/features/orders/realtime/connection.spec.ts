@@ -1,6 +1,7 @@
 import { HttpTransportType, LogLevel } from '@microsoft/signalr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getFreshAccessToken } from '@/lib/auth/session';
 import { type FakeHub, hubs } from '@/test/hub';
 
 import { openConnection } from './connection';
@@ -57,7 +58,11 @@ async function accept() {
 it('uses only WebSocket, without negotiation or logs, at the address of the API', () => {
   expect(hub.settings).toEqual({
     url: 'http://localhost:8080/hubs/orders',
-    options: { transport: HttpTransportType.WebSockets, skipNegotiation: true },
+    options: {
+      transport: HttpTransportType.WebSockets,
+      skipNegotiation: true,
+      accessTokenFactory: getFreshAccessToken,
+    },
     logLevel: LogLevel.None,
   });
   expect(hub.serverTimeoutInMilliseconds).toBe(15_000);
@@ -87,13 +92,58 @@ describe('attempts', () => {
       await advance(10_000);
       onStatusChange.mockReset();
       hub.drop();
-      expect(statuses()).toEqual(['disconnected']);
       await expectAttemptAfter(0);
+      expect(statuses()).toEqual([]);
       await refuse();
+      expect(statuses()).toEqual(['disconnected']);
       await expectAttemptAfter(2_000);
       await accept();
       expect(statuses().at(-1)).toBe('connected');
     }
+  });
+
+  it('replaces a stable connection in up to 2 seconds without reporting a loss', async () => {
+    await expectAttemptAfter(0);
+    await accept();
+    await advance(10_000);
+    onStatusChange.mockReset();
+
+    hub.drop();
+    await expectAttemptAfter(0);
+    await advance(1_999);
+    expect(statuses()).toEqual([]);
+    await accept();
+    await advance(60_000);
+
+    // Reported again, because what was sent in between is lost and has to be read.
+    expect(statuses()).toEqual(['connected']);
+  });
+
+  it('reports the loss when the new connection takes more than 2 seconds', async () => {
+    await expectAttemptAfter(0);
+    await accept();
+    await advance(10_000);
+    onStatusChange.mockReset();
+
+    hub.drop();
+    await advance(2_000);
+    expect(statuses()).toEqual(['disconnected']);
+    await accept();
+    expect(statuses()).toEqual(['disconnected', 'connected']);
+  });
+
+  it('forgets the wait for a new connection when it is closed', async () => {
+    await expectAttemptAfter(0);
+    await accept();
+    await advance(10_000);
+    onStatusChange.mockReset();
+
+    hub.drop();
+    close();
+    await advance(60_000);
+
+    expect(statuses()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('keeps the delays growing while the connections are short', async () => {

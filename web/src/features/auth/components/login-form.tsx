@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 
 import { TextField } from '@/components/text-field';
 
+import { login } from '../api/auth';
 import { loginSchema, type LoginValues } from '../schemas/credentials';
 import { AuthForm } from './auth-form';
 import { PasswordField } from './password-field';
@@ -14,13 +15,14 @@ export function LoginForm() {
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
-  const { errors } = form.formState;
+  const { errors, isSubmitting } = form.formState;
 
   return (
     <AuthForm
       form={form}
       submitLabel="Entrar"
-      unavailable="O login ainda não está disponível."
+      pendingLabel="Entrando…"
+      send={login}
     >
       <TextField
         id="email"
@@ -29,6 +31,7 @@ export function LoginForm() {
         autoComplete="email"
         placeholder="voce@empresa.com"
         error={errors.email?.message}
+        readOnly={isSubmitting}
         {...form.register('email')}
       />
       <PasswordField
@@ -36,6 +39,7 @@ export function LoginForm() {
         label="Senha"
         autoComplete="current-password"
         error={errors.password?.message}
+        readOnly={isSubmitting}
         {...form.register('password')}
       />
     </AuthForm>
