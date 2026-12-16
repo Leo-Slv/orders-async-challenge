@@ -8,6 +8,11 @@ import { stubFetch } from '@/test/http';
 import { LoginForm } from './login-form';
 import { RegisterForm } from './register-form';
 
+// Made-up values: the domain is reserved for examples, and the passwords are only a length.
+const EMAIL = 'maria@example.com';
+const SHORT = 'x'.repeat(5);
+const LONG_ENOUGH = 'x'.repeat(8);
+
 let fetchMock: ReturnType<typeof stubFetch>;
 
 beforeEach(() => {
@@ -39,14 +44,14 @@ describe('login', () => {
   it('says that it is not available yet, keeps the values and sends nothing', async () => {
     const user = userEvent.setup();
     render(<LoginForm />);
-    await user.type(email(), 'voce@empresa.com');
-    await user.type(password(), 'curta{Enter}');
+    await user.type(email(), EMAIL);
+    await user.type(password(), `${SHORT}{Enter}`);
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('O login ainda não está disponível.');
     expect(alert).toHaveFocus();
-    expect(email()).toHaveValue('voce@empresa.com');
-    expect(password()).toHaveValue('curta');
+    expect(email()).toHaveValue(EMAIL);
+    expect(password()).toHaveValue(SHORT);
     expect(fetchMock).not.toHaveBeenCalled();
 
     await user.click(submit());
@@ -105,8 +110,8 @@ describe('registration', () => {
     const user = userEvent.setup();
     render(<RegisterForm />);
     await user.type(name(), 'Maria');
-    await user.type(email(), 'voce@empresa.com');
-    await user.type(password(), '12345678{Enter}');
+    await user.type(email(), EMAIL);
+    await user.type(password(), `${LONG_ENOUGH}{Enter}`);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'A criação de contas ainda não está disponível.',

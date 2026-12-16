@@ -1,18 +1,22 @@
+import { randomUUID } from 'node:crypto';
+
 import { expectNoViolations } from './axe';
 import { API_URL, expect, test } from './fixtures';
 
-const PASSWORD = 'segredo-de-teste';
+// Made-up values. The password is unique, so that it can be looked for in the requests.
+const EMAIL = 'maria@example.com';
+const PASSWORD = randomUUID();
 
 for (const { path, fill, submit, message } of [
   {
     path: '/login',
-    fill: { 'E-mail': 'voce@empresa.com', Senha: PASSWORD },
+    fill: { 'E-mail': EMAIL, Senha: PASSWORD },
     submit: 'Entrar',
     message: 'O login ainda não está disponível.',
   },
   {
     path: '/register',
-    fill: { Nome: 'Maria', 'E-mail': 'voce@empresa.com', Senha: PASSWORD },
+    fill: { Nome: 'Maria', 'E-mail': EMAIL, Senha: PASSWORD },
     submit: 'Criar conta',
     message: 'A criação de contas ainda não está disponível.',
   },
