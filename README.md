@@ -6,6 +6,7 @@ worker o processa via RabbitMQ e a tela acompanha o status.
 Também é possível fazer perguntas sobre os pedidos a um assistente de IA, que é
 opcional.
 
+- [Demonstração](#demonstração)
 - [Como rodar](#como-rodar)
 - [Uso](#uso)
 - [Arquitetura](#arquitetura)
@@ -14,6 +15,23 @@ opcional.
 - [Premissas e limitações](#premissas-e-limitações)
 - [Desenvolvimento e testes](#desenvolvimento-e-testes)
 - [Estrutura do repositório](#estrutura-do-repositório)
+
+## Demonstração
+
+**Lista de pedidos, com o assistente de IA.** Os status mudam sozinhos, e a resposta traz os dados
+consultados no banco. O painel do assistente só aparece com uma chave de IA.
+
+![Lista com dois pedidos em Processando e os demais Finalizados; ao lado, o assistente informa o valor total de pedidos finalizados no mês](docs/images/pedidos.png)
+
+**Detalhe de um pedido.** A linha do tempo mostra quando cada status começou, com os 5 segundos de
+processamento.
+
+![Detalhe de um pedido finalizado, com os horários de Pendente, Processando e Finalizado](docs/images/detalhe.png)
+
+**Trace do mesmo pedido, no Jaeger.** Da requisição na API aos avisos de mudança de status, passando
+pelo relay e pelo worker. Veja [como encontrar um trace](#trace-de-um-pedido).
+
+![Trace com 17 etapas da API e do worker, em 5,4 segundos](docs/images/trace.png)
 
 ## Como rodar
 
@@ -606,7 +624,7 @@ O CI executa essas verificações e também sobe a stack completa.
 backend/       solução .NET: núcleo OrderFlow.Core, executáveis Api,
                Worker e Migrator (src/) e testes (tests/)
 web/           front-end Next.js e seus testes
-docs/          enunciado, specs, ADRs e referência visual
+docs/          enunciado, specs, ADRs, referência visual e capturas de tela
 compose.yaml   orquestração do ambiente
 .env.example   variáveis de ambiente de exemplo
 ```
