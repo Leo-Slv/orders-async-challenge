@@ -229,6 +229,8 @@ IA opcional não bloqueia readiness.
 
 - Unit: domínio, use cases, mappers e comportamentos isolados.
 - Integration: hosts reais e dependências reais via Testcontainers.
+  No máximo 4 testes por vez (`xunit.runner.json`): cada um cria as próprias
+  filas quorum, e muitas ao mesmo tempo derrubam a eleição de líder no broker.
 - Architecture: referências entre projetos, fronteiras de módulos e
   direção das dependências.
 - Golden: contratos e resultados determinísticos relevantes.

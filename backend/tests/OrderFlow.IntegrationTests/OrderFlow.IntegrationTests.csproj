@@ -38,4 +38,9 @@
     <AssemblyMetadata Include="MigratorPath" Value="$(MSBuildThisFileDirectory)..\..\src\OrderFlow.Migrator\bin\$(Configuration)\$(TargetFramework)\OrderFlow.Migrator.dll" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Each test creates its own quorum queues. Too many at once, and the broker fails to elect their leaders on a busy disk. -->
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
