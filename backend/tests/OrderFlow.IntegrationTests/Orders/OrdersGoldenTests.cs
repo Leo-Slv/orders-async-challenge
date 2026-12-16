@@ -62,6 +62,14 @@ public sealed class OrdersGoldenTests(PostgresServer postgres)
         await Golden.MatchAsync(await response.Content.ReadAsStringAsync(Cancellation));
     }
 
+    [Fact]
+    public async Task OpenApi()
+    {
+        await using var api = await StartAsync();
+
+        await Golden.MatchAsync(await api.Client.GetStringAsync("/openapi/v1.json", Cancellation));
+    }
+
     // Compared before it is stored: jsonb does not keep the text as written.
     [Fact]
     public Task Order_created_message() => MatchMessageAsync(new OrderCreated(

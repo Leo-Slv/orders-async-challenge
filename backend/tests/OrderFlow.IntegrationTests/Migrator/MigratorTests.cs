@@ -34,7 +34,8 @@ public sealed class MigratorTests
         applied.Should().SatisfyRespectively(
             migration => migration.Should().EndWith("_CreateOrdersSchema"),
             migration => migration.Should().EndWith("_AddOrders"),
-            migration => migration.Should().EndWith("_AddMessageDelivery"));
+            migration => migration.Should().EndWith("_AddMessageDelivery"),
+            migration => migration.Should().EndWith("_AddOutboxTraceContext"));
     }
 
     [Fact]

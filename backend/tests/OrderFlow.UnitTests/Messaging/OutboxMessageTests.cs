@@ -49,6 +49,15 @@ public sealed class OutboxMessageTests
     }
 
     [Fact]
+    public void Trace_context_is_kept_when_there_is_one()
+    {
+        const string Context = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+
+        OutboxMessage.From(Event, Context).TraceParent.Should().Be(Context);
+        OutboxMessage.From(Event).TraceParent.Should().BeNull();
+    }
+
+    [Fact]
     public void Same_event_always_produces_the_same_message() =>
         OutboxMessage.From(Event).Should().BeEquivalentTo(OutboxMessage.From(Event));
 

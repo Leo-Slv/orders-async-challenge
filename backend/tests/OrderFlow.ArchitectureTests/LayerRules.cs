@@ -8,7 +8,7 @@ namespace OrderFlow.ArchitectureTests;
 internal sealed class LayerRules(Assembly assembly, string root)
 {
     private static readonly string[] Technologies =
-        ["Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore", "Npgsql", "RabbitMQ"];
+        ["Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore", "Npgsql", "OpenTelemetry", "RabbitMQ"];
 
     private readonly string _modulesNamespace = $"{root}.Modules";
 

@@ -15,6 +15,7 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.Property(message => message.EventType).HasColumnName("event_type").HasMaxLength(100);
         builder.Property(message => message.Payload).HasColumnName("payload").HasColumnType("jsonb");
         builder.Property(message => message.OccurredAt).HasColumnName("occurred_at");
+        builder.Property(message => message.TraceParent).HasColumnName("trace_parent").HasMaxLength(55);
         builder.Property(message => message.PublishedAt).HasColumnName("published_at");
         builder.Property(message => message.ClaimId).HasColumnName("claim_id");
         builder.Property(message => message.LockedUntil).HasColumnName("locked_until");

@@ -104,6 +104,8 @@ internal sealed class OutboxRelay(
         OutboxMessage message,
         CancellationToken cancellationToken)
     {
+        using var activity = MessagingTracing.StartRelay(message);
+
         // One bad message must not stop the others, so no exception leaves this method.
         try
         {
@@ -121,6 +123,8 @@ internal sealed class OutboxRelay(
         }
         catch (Exception exception)
         {
+            MessagingTracing.SetFailure(activity, exception);
+
             return exception;
         }
     }

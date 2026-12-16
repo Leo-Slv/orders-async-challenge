@@ -208,11 +208,11 @@ Não invente resultados em caso de falha ou ausência de dados.
 
 ## Observabilidade e saúde
 
-Utilize OpenTelemetry para traces, métricas e logs estruturados, com
-nomes de serviço distintos para Api, Worker e Migrator.
+Utilize OpenTelemetry para traces, com nomes de serviço distintos para Api
+e Worker. O Migrator não tem tracing, e métricas não são exportadas (ADR 0012).
+Os logs levam o TraceId. Traces não levam dados do pedido além do id.
 Persista e propague contexto W3C pelas mensagens até o Jaeger.
 Não confunda TraceId com CorrelationId.
-Não utilize identificadores únicos como labels de métricas.
 
 - Api `/health/live`: verifica só o processo.
 - Api `/health/ready`: PostgreSQL indisponível = Unhealthy; RabbitMQ

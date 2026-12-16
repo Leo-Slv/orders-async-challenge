@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -115,6 +116,38 @@ public sealed class RealtimeTests(PostgresServer postgres, RabbitMqServer broker
     }
 
     [Fact]
+    public async Task Order_status_notification()
+    {
+        await using var environment = await ProcessingEnvironment.StartAsync(postgres, broker);
+        await WaitForHealthAsync(environment, "Healthy");
+        // Without the SignalR client, which would hide the text that the browser receives.
+        using var socket = new ClientWebSocket();
+        var address = new UriBuilder(new Uri(environment.Client.BaseAddress!, HubClient.Path)) { Scheme = "ws" }.Uri;
+        await socket.ConnectAsync(address, Cancellation);
+        await socket.SendAsync(
+            Encoding.UTF8.GetBytes("{\"protocol\":\"json\",\"version\":1}\u001e"),
+            WebSocketMessageType.Text,
+            endOfMessage: true,
+            Cancellation);
+        (await ReadRecordAsync(socket)).Should().Be("{}", "the hub accepts the handshake");
+
+        await PublishAsync(
+            environment, """{"orderId":"0193c8f2-7a1e-7c3b-9d54-000000000001","status":"Processing","version":2}""");
+
+        string record;
+        do
+        {
+            record = await ReadRecordAsync(socket);
+        }
+        while (record == """{"type":6}""");
+
+        using var invocation = JsonDocument.Parse(record);
+        invocation.RootElement.GetProperty("target").GetString().Should().Be("OrderStatusChanged");
+        await Golden.MatchAsync(
+            invocation.RootElement.GetProperty("arguments").EnumerateArray().Should().ContainSingle().Subject.GetRawText());
+    }
+
+    [Fact]
     public async Task Invalid_payloads_are_discarded_and_the_next_notification_arrives()
     {
         await using var environment = await ProcessingEnvironment.StartAsync(postgres, broker);
@@ -145,6 +178,29 @@ public sealed class RealtimeTests(PostgresServer postgres, RabbitMqServer broker
         await environment.StopApiAsync();
         (await environment.TakeAsync(NotificationsQueue)).Should().BeNull();
         hub.Received.Should().Equal(new HubClient.Notification(orderId, 3));
+    }
+
+    /// <summary>Reads up to the character that ends each message of SignalR.</summary>
+    private static async Task<string> ReadRecordAsync(ClientWebSocket socket)
+    {
+        var record = new List<byte>();
+        var next = new byte[1];
+        while (true)
+        {
+            var received = await socket.ReceiveAsync(next.AsMemory(), Cancellation);
+            received.MessageType.Should().Be(WebSocketMessageType.Text);
+            if (received.Count == 0)
+            {
+                continue;
+            }
+
+            if (next[0] == 0x1e)
+            {
+                return Encoding.UTF8.GetString([.. record]);
+            }
+
+            record.Add(next[0]);
+        }
     }
 
     private static async Task<int> ReadVersionAsync(ProcessingEnvironment environment, Guid orderId)

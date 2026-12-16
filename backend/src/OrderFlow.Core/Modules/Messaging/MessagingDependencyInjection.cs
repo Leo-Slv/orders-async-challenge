@@ -2,10 +2,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using OpenTelemetry.Trace;
 using OrderFlow.Core.Modules.Messaging.Contracts;
 using OrderFlow.Core.Modules.Messaging.Infrastructure;
 using OrderFlow.Core.Modules.Messaging.Infrastructure.Outbox;
 using OrderFlow.Core.Modules.Messaging.Infrastructure.RabbitMq;
+using RabbitMQ.Client;
 
 namespace OrderFlow.Core.Modules.Messaging;
 
@@ -74,6 +76,13 @@ public static class MessagingDependencyInjection
     /// <summary>Requires <see cref="AddOutboxRelay"/>.</summary>
     public static IHealthChecksBuilder AddOutboxRelayHealthCheck(this IHealthChecksBuilder builder) =>
         builder.AddCheck<BrokerServiceHealthCheck<OutboxRelay>>("outbox-relay", HealthStatus.Unhealthy);
+
+    /// <summary>Traces each message from the outbox to its handler. The client carries the context between them.</summary>
+    public static TracerProviderBuilder AddMessagingInstrumentation(this TracerProviderBuilder tracing) =>
+        tracing.AddSource(
+            MessagingTracing.SourceName,
+            RabbitMQActivitySource.PublisherSourceName,
+            RabbitMQActivitySource.SubscriberSourceName);
 
     private static IServiceCollection AddBrokerService<TService>(this IServiceCollection services)
         where TService : BrokerService

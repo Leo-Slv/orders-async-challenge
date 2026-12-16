@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OrderFlow.Core.Modules.Messaging.Contracts;
@@ -110,6 +111,8 @@ internal abstract class QueueConsumer(DeliveryPolicy policy, IServiceProvider se
         }
         catch (Exception exception)
         {
+            // The client started it for this delivery, and does not see a failure that is handled here.
+            MessagingTracing.SetFailure(Activity.Current, exception);
             await handleFailure(subscription, delivery, exception, cancellationToken);
             return;
         }

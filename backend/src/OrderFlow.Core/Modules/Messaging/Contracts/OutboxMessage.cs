@@ -28,6 +28,11 @@ public sealed class OutboxMessage
     /// <summary>Always in UTC, the only offset Npgsql accepts for timestamptz.</summary>
     public DateTimeOffset OccurredAt { get; private init; }
 
+    /// <summary>
+    /// The W3C context of the operation that raised the event, so that its trace continues in the publication.
+    /// </summary>
+    public string? TraceParent { get; private init; }
+
     /// <summary>When the broker confirmed the message. Null while it waits for publication.</summary>
     public DateTimeOffset? PublishedAt { get; private set; }
 
@@ -40,10 +45,13 @@ public sealed class OutboxMessage
     /// <summary>How many times the message was claimed for publication, including the current claim.</summary>
     public int PublishAttempts { get; private set; }
 
-    public static OutboxMessage From(IntegrationEvent integrationEvent) => new(
+    public static OutboxMessage From(IntegrationEvent integrationEvent, string? traceParent = null) => new(
         integrationEvent.MessageId,
         integrationEvent.CorrelationId,
         integrationEvent.EventType,
         JsonSerializer.Serialize(integrationEvent.Payload, JsonSerializerOptions.Web),
-        integrationEvent.OccurredAt.ToUniversalTime());
+        integrationEvent.OccurredAt.ToUniversalTime())
+    {
+        TraceParent = traceParent,
+    };
 }
