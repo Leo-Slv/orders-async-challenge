@@ -198,7 +198,8 @@ Configure CORS para as origens explícitas do front-end.
 
 Ferramentas analíticas, use case e abstração do provedor de LLM ficam
 no Core; o adapter do provedor, sua configuração e o endpoint ficam
-na Api.
+na Api, em `Modules/Assistant/Infrastructure` e `Presentation` (ADR 0013).
+Pergunta, resposta, chave e mensagens do provedor não vão para logs nem traces.
 Consuma contratos de leitura de Orders.
 Valide argumentos de ferramentas e trate perguntas e resultados
 como entradas não confiáveis.

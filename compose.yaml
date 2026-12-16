@@ -91,6 +91,9 @@ services:
     environment:
       <<: [*postgres-connection, *rabbitmq-connection, *tracing]
       Cors__WebOrigin: ${WEB_ORIGIN:?copy .env.example to .env}
+      # Without the key, the assistant is turned off.
+      Assistant__ApiKey: ${AI_API_KEY:-}
+      Assistant__Model: ${AI_MODEL:-}
     ports:
       - "127.0.0.1:${API_PORT:?copy .env.example to .env}:8080"
     depends_on:

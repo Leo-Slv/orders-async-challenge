@@ -156,3 +156,12 @@ describe('api client', () => {
     expect(await request).not.toBeInstanceOf(ApiError);
   });
 });
+
+it('uses the time limit of the call when it has one', async () => {
+  const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+  stubFetch().mockResolvedValue(jsonResponse({ name: 'a' }));
+
+  await apiPost('/things', {}, { schema, timeoutMs: 25_000 });
+
+  expect(timeoutSpy).toHaveBeenCalledWith(25_000);
+});

@@ -8,12 +8,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/features/errors/components/error-state';
 import { NotFoundState } from '@/features/errors/components/not-found-state';
 import { getErrorMessage } from '@/features/errors/lib/error-message';
+import { formatCurrency } from '@/lib/format-currency';
 import { routes } from '@/lib/routes';
 
 import { useLoadFailure } from '../hooks/use-load-failure';
 import { useOrder } from '../hooks/use-order';
 import { useStatusChanges } from '../hooks/use-status-changes';
-import { formatCurrency, formatDateTimeWithSeconds } from '../lib/format';
+import { formatDateTimeWithSeconds } from '../lib/format';
 import { isOrderNotFound } from '../lib/polling';
 import type { OrderDetails } from '../model/order';
 import type { RealtimeStatus } from '../realtime/connection';

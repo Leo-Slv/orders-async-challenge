@@ -9,9 +9,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatCurrency } from '@/lib/format-currency';
 import { routes } from '@/lib/routes';
 
-import { formatCurrency, formatDateTime, shortId } from '../lib/format';
+import { formatDateTime, shortId } from '../lib/format';
 import { highlightFor } from '../lib/status';
 import type { Order } from '../model/order';
 import { StatusBadge } from './status-badge';

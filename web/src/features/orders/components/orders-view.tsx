@@ -2,18 +2,18 @@
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/features/errors/components/error-state';
 import { getErrorMessage } from '@/features/errors/lib/error-message';
+import { formatCurrency } from '@/lib/format-currency';
 import { routes } from '@/lib/routes';
 
 import { useLoadFailure } from '../hooks/use-load-failure';
 import { useOrders } from '../hooks/use-orders';
 import { useStatusChanges } from '../hooks/use-status-changes';
-import { formatCurrency } from '../lib/format';
 import type { Order } from '../model/order';
 import { useRealtimeStatus } from '../realtime/realtime-provider';
 import { CreateOrderDialog } from './create-order-dialog';
@@ -23,7 +23,12 @@ import { SyncIndicator } from './sync-indicator';
 
 const HEADING_ID = 'orders-heading';
 
-export function OrdersView() {
+interface OrdersViewProps {
+  /** Shown next to the button that creates an order. */
+  actions?: ReactNode;
+}
+
+export function OrdersView({ actions }: OrdersViewProps) {
   const query = useOrders();
   const realtime = useRealtimeStatus();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -63,13 +68,16 @@ export function OrdersView() {
         >
           Pedidos
         </h1>
-        <Button
-          ref={newOrderButton}
-          onClick={(event) => openDialog(event.currentTarget)}
-        >
-          <Plus aria-hidden />
-          Novo pedido
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={newOrderButton}
+            onClick={(event) => openDialog(event.currentTarget)}
+          >
+            <Plus aria-hidden />
+            Novo pedido
+          </Button>
+          {actions}
+        </div>
       </div>
 
       <StatusAnnouncer changes={changes} update={update} />

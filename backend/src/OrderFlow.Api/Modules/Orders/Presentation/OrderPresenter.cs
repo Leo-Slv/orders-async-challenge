@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OrderFlow.Api.Json;
 using OrderFlow.Core.Modules.Orders.Application;
 
 namespace OrderFlow.Api.Modules.Orders.Presentation;
@@ -7,7 +8,7 @@ namespace OrderFlow.Api.Modules.Orders.Presentation;
 internal static class OrderPresenter
 {
     public static CreateOrderCommand ToCommand(CreateOrderRequest request) =>
-        new(ReadText(request.Customer), ReadText(request.Product), ReadNumber(request.Amount));
+        new(JsonText.Read(request.Customer), JsonText.Read(request.Product), ReadNumber(request.Amount));
 
     public static OrderResponse ToResponse(OrderSummary order) => new(
         order.Id,
@@ -27,24 +28,6 @@ internal static class OrderPresenter
         order.Summary.CreatedAt.UtcDateTime,
         order.Summary.Version,
         [.. order.History.Select(change => new OrderStatusChangeResponse(change.Status, change.OccurredAt.UtcDateTime))]);
-
-    private static string? ReadText(JsonElement field)
-    {
-        if (field.ValueKind != JsonValueKind.String)
-        {
-            return null;
-        }
-
-        try
-        {
-            return field.GetString();
-        }
-        catch (InvalidOperationException)
-        {
-            // The text is not valid Unicode, such as half of an emoji.
-            return null;
-        }
-    }
 
     private static decimal? ReadNumber(JsonElement field)
     {

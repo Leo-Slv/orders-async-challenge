@@ -6,6 +6,7 @@ using Npgsql;
 using OrderFlow.Core.Modules.Messaging.Contracts;
 using OrderFlow.Core.Modules.Orders.Application;
 using OrderFlow.Core.Modules.Orders.Application.Abstractions;
+using OrderFlow.Core.Modules.Orders.Contracts;
 using OrderFlow.Core.Modules.Orders.Infrastructure;
 using OrderFlow.Core.Modules.Orders.Infrastructure.Persistence;
 using OrderFlow.Core.Shared.Postgres;
@@ -24,6 +25,7 @@ public static class OrdersDependencyInjection
         services.AddSingleton<IIdGenerator, UuidV7Generator>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IOrderQueries, OrderQueries>();
+        services.AddScoped<IOrderAnalytics, OrderAnalytics>();
         services.AddScoped<IOutbox, OrdersOutbox>();
         services.AddScoped<IOutboxStore, OrdersOutboxStore>();
         services.AddScoped<IInbox, OrdersInbox>();

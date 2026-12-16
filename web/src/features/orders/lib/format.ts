@@ -1,10 +1,6 @@
 // Fixed, so that every user sees the same instant in the same way, whatever the browser time zone.
 const timeZone = 'America/Sao_Paulo';
 
-const currency = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-});
 const dateTime = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
   timeStyle: 'short',
@@ -19,10 +15,6 @@ const time = new Intl.DateTimeFormat('pt-BR', {
   timeStyle: 'medium',
   timeZone,
 });
-
-export function formatCurrency(amount: number): string {
-  return currency.format(amount);
-}
 
 export function formatDateTime(instant: string): string {
   return dateTime.format(new Date(instant));

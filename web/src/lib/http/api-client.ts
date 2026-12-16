@@ -14,6 +14,8 @@ const problemSchema = z.object({
 interface RequestOptions<T> {
   schema: z.ZodType<T>;
   signal?: AbortSignal;
+  /** Only for what may take longer than usual. */
+  timeoutMs?: number;
 }
 
 export function apiGet<T>(
@@ -42,9 +44,9 @@ export function apiPost<T>(
 async function send<T>(
   path: string,
   init: RequestInit,
-  { schema, signal }: RequestOptions<T>,
+  { schema, signal, timeoutMs = REQUEST_TIMEOUT_MS }: RequestOptions<T>,
 ): Promise<T> {
-  const { status, ok, text } = await exchange(path, init, signal);
+  const { status, ok, text } = await exchange(path, init, timeoutMs, signal);
   const body = parseJson(text);
 
   if (!ok) {
@@ -67,8 +69,13 @@ async function send<T>(
 }
 
 /** Reads the body here too, because the timeout and the network failures also apply to it. */
-async function exchange(path: string, init: RequestInit, signal?: AbortSignal) {
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+async function exchange(
+  path: string,
+  init: RequestInit,
+  timeoutMs: number,
+  signal?: AbortSignal,
+) {
+  const timeout = AbortSignal.timeout(timeoutMs);
 
   try {
     const response = await fetch(`${env.apiUrl}${path}`, {

@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using OrderFlow.IntegrationTests.Assistant;
 using OrderFlow.IntegrationTests.Messaging;
 using OrderFlow.IntegrationTests.Orders;
 using OrderFlow.IntegrationTests.Realtime;
@@ -110,6 +111,32 @@ public sealed class TracingTests(PostgresServer postgres, RabbitMqServer broker)
         await StartWorkerAsync(environment);
 
         await environment.AssertProcessedOnceAsync(orderId);
+    }
+
+    [Fact]
+    public async Task Question_to_the_assistant_is_traced_without_its_contents()
+    {
+        await using var openAi = await FakeOpenAi.StartAsync();
+        openAi.Calls = [("count_orders_by_status", "{}")];
+        await using var api = await OrdersApi.StartAsync(
+            postgres,
+            _recorder.AddTo,
+            ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1"),
+            ("Assistant:ApiKey", "sk-marked-key"),
+            ("Assistant:Endpoint", openAi.Endpoint));
+
+        using var response = await api.Client.PostAsync(
+            "/assistant/questions",
+            new StringContent("""{"question":"marked question"}""", Encoding.UTF8, "application/json"),
+            Cancellation);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        await Eventually.TrueAsync(
+            () => Task.FromResult(_recorder.Spans.Any(span => span.Kind == ActivityKind.Server)),
+            "the request must be traced");
+        _recorder.Spans.Should().Contain(span => span.Source.Name == "Npgsql");
+        _recorder.Spans.SelectMany(TextsOf).Should().AllSatisfy(text =>
+            text.Should().NotContainAny("marked", FakeOpenAi.Answer));
     }
 
     [Theory]
@@ -240,16 +267,17 @@ public sealed class TracingTests(PostgresServer postgres, RabbitMqServer broker)
         }
     }
 
+    private static IEnumerable<string> TextsOf(Activity span) => span.TagObjects
+        .Concat(span.Events.SelectMany(item => item.Tags))
+        .Select(tag => $"{tag.Key}={tag.Value}")
+        .Append(span.DisplayName)
+        .Append(span.StatusDescription ?? "");
+
     private static void AssertNothingSensitive(IEnumerable<Activity> trace)
     {
         foreach (var span in trace)
         {
-            var texts = span.TagObjects
-                .Concat(span.Events.SelectMany(item => item.Tags))
-                .Select(tag => $"{tag.Key}={tag.Value}")
-                .Append(span.DisplayName)
-                .Append(span.StatusDescription ?? "");
-            foreach (var text in texts)
+            foreach (var text in TextsOf(span))
             {
                 text.Should().NotContainAny("Maria", "Silva", "Teclado", "199.9", WorkerFactory.Password, "internal detail");
             }

@@ -117,6 +117,14 @@ jobs:
           curl -fsS "http://localhost:8080/orders/$id" \
             | jq -e '.customer == "Maria Silva" and .amount == 199.90 and (.history | length) >= 1'
           curl -fsS http://localhost:8080/orders | jq -e --arg id "$id" 'any(.[]; .id == $id)'
+      - name: Check that the assistant is turned off without a key
+        run: |
+          curl -fsS http://localhost:8080/assistant | jq -e '.available == false'
+          status="$(curl -sS -o answer.json -w '%{http_code}' http://localhost:8080/assistant/questions \
+            -H 'Content-Type: application/json' -d '{"question":"Quantos pedidos temos hoje?"}')"
+          cat answer.json
+          test "$status" = 503
+          jq -e '.code == "assistant_unavailable"' answer.json
       - uses: actions/setup-node@v7
         with:
           node-version: 24
